@@ -9,14 +9,14 @@
 // words marked on the page); a double-click on a page opens its source.
 
 import * as vscode from "vscode";
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { AbstractMessageReader, AbstractMessageWriter, CloseAction, ErrorAction, ExecuteCommandRequest, LanguageClient, RevealOutputChannelOn, State, type DataCallback, type LanguageClientOptions, type Message, type ShowDocumentParams, type ShowDocumentResult } from "vscode-languageclient/node";
 import { join } from "node:path";
 import { availableParallelism } from "node:os";
 import { setPlatform } from "../../../common/src/platform.ts";
 import type { CoreTransport } from "../../../common/src/viewer/session.ts";
 import type { Core, CoreSession } from "../../../common/src/wasm/core.ts";
-import { findMain, relPath } from "./changes.ts";
+import { findMain, relPath, watchRoot } from "./changes.ts";
 import { prefetch, startCore } from "./core.ts";
 import { keepDiffPacks, lspChannel, type CoreIndex, type LspChannel } from "../../../common/src/wasm/host.ts";
 import { fsKeyValue, nodePlatform } from "./platform.ts";
@@ -821,8 +821,10 @@ async function startWatch(ext: vscode.Uri, folder: string, ed: vscode.TextEditor
   view.webview.html = viewHtml(view.webview, ext, "watch");
   // (the project's texts and figures, for Compare's own core: the builtin engine's preview reads them as it opens)
   const project = await loadProject(folder);
+  const names = watchRoot(folder, main, existsSync(join(folder, "phitex.toml")));
   subs.push(
-    relay(view, link, folder, () => void savePdf(link, folder, main), (s) => log.appendLine(s), tabsAt(ext, view, "watch", link, folder, () => void savePdf(link, folder, main), log)),
+    // (the watch's names are from where it runs: the main file's folder, as latexmk -cd; changes.ts's watchRoot)
+    relay(view, link, names, () => void savePdf(link, folder, main), (s) => log.appendLine(s), tabsAt(ext, view, "watch", link, names, () => void savePdf(link, folder, main), log)),
     // (Compare, as in the builtin engine's preview: the version from git, typeset by a core of this host's own)
     compareHost(view, { root: ext.fsPath, folder, main, files: Object.keys(project.files), binaries: project.binaries, log: (s) => log.append(s.endsWith("\n") ? s : s + "\n") }),
     { dispose: () => link.close() },

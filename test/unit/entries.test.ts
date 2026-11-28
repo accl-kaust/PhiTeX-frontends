@@ -14,7 +14,7 @@ import { createServer } from "node:net";
 import { join } from "node:path";
 import { tmpdir } from "node:os";
 import { DiskSync, readProject, readWalked, walkProject } from "../../apps/vscode/src/project.ts";
-import { findMain, relPath, texRoot } from "../../apps/vscode/src/changes.ts";
+import { findMain, relPath, texRoot, watchRoot } from "../../apps/vscode/src/changes.ts";
 import { skippedFor, skippedLine } from "../../common/src/entries.ts";
 import { readZip } from "../../common/src/zip.ts";
 
@@ -330,4 +330,12 @@ test("paths as VS Code gives them: Windows' backslashes and drive letters, WSL's
   assert.equal(relPath("c:\\ws\\", "c:\\ws\\a b#\\x.tex"), "a b#/x.tex");
   assert.equal(relPath("/mnt/c/Users/me/ws", "/mnt/c/Users/me/ws/notes/paper-a/format.sty"), "notes/paper-a/format.sty");
   assert.equal(relPath("/mnt/c/ws", "/mnt/c/ws2/x.tex"), null);
+});
+
+test("a watch's preview names its files from where phitex watch runs: the main file's folder, or the folder with a phitex.toml", () => {
+  assert.equal(watchRoot("/ws", "notes/paper-a/main.tex", false), "/ws/notes/paper-a");
+  assert.equal(watchRoot("/ws/", "notes/paper-a/main.tex", false), "/ws/notes/paper-a");
+  assert.equal(watchRoot("/ws", "main.tex", false), "/ws");
+  assert.equal(watchRoot("/ws", "notes/paper-a/main.tex", true), "/ws");
+  assert.equal(watchRoot("C:\\ws", "a/b.tex", false), "C:\\ws/a");
 });

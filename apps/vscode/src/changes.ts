@@ -66,3 +66,15 @@ export function texRoot(file: string, text: string): string | null {
   const p = parts.join("/");
   return p ? (/\.tex$/i.test(p) ? p : p + ".tex") : null;
 }
+
+/**
+ * The folder `phitex watch MAIN` names its files from, run in `folder`
+ * (both "/"-separated, `main` from `folder`): `folder` when it holds a
+ * phitex.toml (the watch runs there), else the main file's own folder, as
+ * latexmk -cd runs it. The viewer's file names in a watch's preview are
+ * from there (a double-click's source, Copy for an assistant, Blame's).
+ */
+export function watchRoot(folder: string, main: string, toml: boolean): string {
+  const k = main.lastIndexOf("/");
+  return toml || k < 0 ? folder : `${folder.replace(/[\\/]$/, "")}/${main.slice(0, k)}`;
+}
