@@ -14,6 +14,7 @@ import { older } from "./common/version.ts";
 import { PreviewSession, guessMain, type CoreReq, type CoreRes, type CoreTransport, type CoreEvent, type EditorHost } from "./common/viewer/session.ts";
 import { charOffset } from "./common/viewer/edits.ts";
 import { readZip } from "./common/zip.ts";
+import { skippedLine } from "./common/entries.ts";
 import { changesButton } from "./diffui.ts";
 import { overleafHistory } from "./blame.ts";
 import { ProjectHistory } from "./olhistory.ts";
@@ -400,8 +401,11 @@ async function fetchDocs(panel: Panel, only?: (path: string) => boolean): Promis
     }
     const zbuf = own.buffer as ArrayBuffer;
     devMark(`zip ${zbuf.byteLength} bytes`);
-    const { files: zipped, binaries: bin } = await readZip(zbuf, (name, k, n) => reading(panel, { h: "Unpacking the project…", detail: name, done: k + 1, total: n }, true));
+    const { files: zipped, binaries: bin, skipped } = await readZip(zbuf, (name, k, n) => reading(panel, { h: "Unpacking the project…", detail: name, done: k + 1, total: n }, true));
     devMark(`unzipped ${Object.keys(zipped).length} files`);
+    // (an entry that can't be read: skipped, named once, the rest read; entries.ts)
+    const skippedSaid = skippedLine(skipped);
+    if (skippedSaid) console.warn("[phitex]", skippedSaid);
     Object.assign(files, zipped);
     // (a file deleted or renamed in Overleaf since the last read: withdrawn
     // from the core, which then looks for it as a fresh one does)
@@ -2237,6 +2241,10 @@ const MOCK_EDITOR = /^\/project\/mock(\/detache[dr])?\/?$/;
     const sink = withMarks(gate(tee(panel, mirrorOut(ch), () => mirrored), () => compare?.showing !== "diff"), marked);
     session = new PreviewSession(host, pages, sink, {
       ...opts,
+      // (Overleaf compiles with `latexmk -cd -outdir=$COMPILE_DIR` (its CLSI's
+      // LatexRunner.js): TeX runs in the main document's folder, the project's
+      // root its output directory, which TeX Live looks in first)
+      rootOutDir: true,
       // (a double-click's source, and text selected on the pages: bytes of
       // the file as the session has it, the editor put there; a selection
       // leaves the focus on the pages)

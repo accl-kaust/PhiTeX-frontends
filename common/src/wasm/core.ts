@@ -162,6 +162,14 @@ export interface Open {
   /** Every path of the project (a TEXINPUTS `//` folder's subfolders). */
   projectFiles?: string[];
   /**
+   * TeX looks in the project's root before the main file's folder, which
+   * it runs in: Overleaf's `latexmk -cd -outdir=$COMPILE_DIR`, whose output
+   * directory, the root, TeX Live searches first. Elsewhere (VS Code, the
+   * web demo; pdflatex, latexmk, `phitex watch` run in the main file's
+   * folder) a name is from that folder alone.
+   */
+  rootOutDir?: boolean;
+  /**
    * The job's date (`\today`, `\time`, the PDF's): seconds whose UTC fields
    * are the local date and time, as a TeX Live run reads its clock
    * ([`localDate`]); 0 is TeX Live's `SOURCE_DATE_EPOCH=0`. A core before
@@ -935,7 +943,7 @@ export class CoreSession implements CoreTransport {
       return bytes ? ({ ok: true, bytes } as CoreRes) : { ok: false, error: "no document open" };
     }
     if (req.op === "open") {
-      const o = req as Extract<CoreReq, { op: "open" }> & Pick<Open, "latexmk" | "projectFiles">;
+      const o = req as Extract<CoreReq, { op: "open" }> & Pick<Open, "latexmk" | "projectFiles" | "rootOutDir">;
       // (a build mid-step (a yield) refuses an open: after it)
       await this.core.idle();
       try {
@@ -954,7 +962,7 @@ export class CoreSession implements CoreTransport {
         this.core.tell?.({ event: "opening", main: o.main, graphs: graph, kept: graph && this.core.graphFound });
         // (the date at the open, the user's local one unless the host gives
         // another: every build of the session has it, as a watch's)
-        this.core.open({ ...this.opts, date: this.opts.date ?? localDate(), main: o.main, text, engine: engineFor(text, o.engine ?? this.opts.engine), latexmk: o.latexmk, projectFiles: o.projectFiles, graph });
+        this.core.open({ ...this.opts, date: this.opts.date ?? localDate(), main: o.main, text, engine: engineFor(text, o.engine ?? this.opts.engine), latexmk: o.latexmk, projectFiles: o.projectFiles, rootOutDir: o.rootOutDir, graph });
       } catch (e) {
         return { ok: false, error: String(e) };
       }

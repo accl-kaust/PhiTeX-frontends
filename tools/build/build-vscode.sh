@@ -24,6 +24,7 @@ tools/sandbox "${es[@]}" apps/vscode/test/smoke.ts --platform=node --format=esm 
 tools/sandbox "${es[@]}" apps/vscode/test/disk.ts --platform=node --format=esm --target=node22 --external:vscode --outfile=build/vscode/dist/disk.mjs
 tools/sandbox "${es[@]}" apps/vscode/test/end.ts --platform=node --format=esm --target=node22 --external:vscode --outfile=build/vscode/dist/end.mjs
 tools/sandbox "${es[@]}" apps/vscode/test/graph.ts --platform=node --format=esm --target=node22 --external:vscode --outfile=build/vscode/dist/graph.mjs
+tools/sandbox "${es[@]}" apps/vscode/test/issues.ts --platform=node --format=esm --target=node22 --external:vscode --outfile=build/vscode/dist/issues.mjs
 tools/sandbox "${es[@]}" apps/vscode/src/webview.ts --platform=browser --format=iife --target=es2022 --outfile=build/vscode/dist/webview.js
 
 # (what the shared code reads, by the same paths as in the browser package)
