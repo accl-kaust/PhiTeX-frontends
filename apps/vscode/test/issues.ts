@@ -192,6 +192,7 @@ function lay62(f: string) {
     "\\usepackage{../shared/mysty}",
     "\\usepackage{graphicx}",
     "\\usepackage{import}",
+    "\\usepackage{subfiles}",
     "\\graphicspath{{figs/}}",
     "\\input{mydefs.def}",
     "\\input{my.cfg}",
@@ -204,6 +205,7 @@ function lay62(f: string) {
     "\\input{sec2.tex}",
     "\\input{\"my file\"}",
     "\\import{../shared/}{imp}",
+    "\\subfile{chapters/ch2}",
     "\\IfFileExists{rootonly.sty}{ROOT-SEEN}{ROOT-UNSEEN}",
     "\\includegraphics[width=1cm]{plot}",
     "\\includegraphics[width=1cm]{img/pic.png}",
@@ -234,6 +236,10 @@ function lay62(f: string) {
   write(f, "notes/shared/impsub.tex", "IMPORT-SUB\n");
   write(f, "notes/shared/fig.png", png(4, 4, 30));
   write(f, `${a}/chapters/ch1.tex`, "\\section{Beta}CH1-INCLUDED\n");
+  // (a subfile: built in its main file's run, and as a main file of its own, from its folder)
+  write(f, `${a}/chapters/ch2.tex`, "\\documentclass[../main.tex]{subfiles}\n\\begin{document}\nSUB-CH2 \\input{ch2part} \\includegraphics[width=1cm]{ch2fig} \\MarkFMTA{}\n\\end{document}\n");
+  write(f, `${a}/chapters/ch2part.tex`, "CH2-PART\n");
+  write(f, `${a}/chapters/ch2fig.png`, png(4, 4, 200));
   // (the root's: not seen from notes/paper-a, as pdflatex run there does not see it)
   write(f, "rootonly.sty", "\\ProvidesPackage{rootonly}\n");
   write(f, "format.sty", "\\ProvidesPackage{format}\\def\\MarkFMTA{FMT-ROOT-WRONG}\\def\\MarkFMT{FMT-ROOT}\n");
@@ -258,10 +264,14 @@ async function issue62(d: Doc) {
     holds("#62: notes/paper-a/main.tex finds its local inputs as pdflatex in its folder does", a.lines, [
       "Contents", "Alpha", "Beta",
       "FMT-A", "LOCAL-XSPACE", "MYSTY-SHARED", "CLO-A", "DEF-A", "CFG-A",
-      "SHARED-X", "SEC-NOEXT", "SEC-EXT", "QUOTED-SPACE", "IMPORTED", "IMPORT-SUB", "ROOT-UNSEEN",
+      "SHARED-X", "SEC-NOEXT", "SEC-EXT", "QUOTED-SPACE", "IMPORTED", "IMPORT-SUB", "SUB-CH2", "CH2-PART", "FMT-A", "ROOT-UNSEEN",
       "CH1-INCLUDED", "BST-A", "BIB-A",
     ]);
     check("#62: the root's format.sty not taken", !a.lines.join(" ").includes("FMT-ROOT"));
+    // (the subfile opened as the main file: its folder's names, its main file's preamble through subfiles)
+    const sub = await open(d, f, "notes/paper-a/chapters/ch2.tex", { pdf: "subfile" });
+    check("#62: the subfile is the main file", sub.main === "notes/paper-a/chapters/ch2.tex", sub.main);
+    holds("#62: a subfile built alone finds its own files and its main file's preamble", sub.lines, ["SUB-CH2", "CH2-PART", "FMT-A"]);
     const b = await open(d, f, "notes/paper-b/main.tex", { pdf: "paper-b" });
     holds("#62: switched to notes/paper-b/main.tex on the same core: its own format.sty and sec.tex", b.lines, ["FMT-B", "SEC-B"]);
     check("#62: nothing of paper-a's", !/FMT-A|SEC-NOEXT/.test(b.lines.join(" ")));
