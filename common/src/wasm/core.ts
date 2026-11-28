@@ -170,6 +170,12 @@ export interface Open {
    */
   rootOutDir?: boolean;
   /**
+   * The project is on a case-insensitive file system (macOS's, Windows's):
+   * a name TeX asks for in another case than its file's is that file, as
+   * pdflatex there finds it (a file renamed in case only). VS Code's.
+   */
+  caseInsensitive?: boolean;
+  /**
    * The job's date (`\today`, `\time`, the PDF's): seconds whose UTC fields
    * are the local date and time, as a TeX Live run reads its clock
    * ([`localDate`]); 0 is TeX Live's `SOURCE_DATE_EPOCH=0`. A core before
@@ -943,7 +949,7 @@ export class CoreSession implements CoreTransport {
       return bytes ? ({ ok: true, bytes } as CoreRes) : { ok: false, error: "no document open" };
     }
     if (req.op === "open") {
-      const o = req as Extract<CoreReq, { op: "open" }> & Pick<Open, "latexmk" | "projectFiles" | "rootOutDir">;
+      const o = req as Extract<CoreReq, { op: "open" }> & Pick<Open, "latexmk" | "projectFiles" | "rootOutDir" | "caseInsensitive">;
       // (a build mid-step (a yield) refuses an open: after it)
       await this.core.idle();
       try {
@@ -962,7 +968,7 @@ export class CoreSession implements CoreTransport {
         this.core.tell?.({ event: "opening", main: o.main, graphs: graph, kept: graph && this.core.graphFound });
         // (the date at the open, the user's local one unless the host gives
         // another: every build of the session has it, as a watch's)
-        this.core.open({ ...this.opts, date: this.opts.date ?? localDate(), main: o.main, text, engine: engineFor(text, o.engine ?? this.opts.engine), latexmk: o.latexmk, projectFiles: o.projectFiles, rootOutDir: o.rootOutDir, graph });
+        this.core.open({ ...this.opts, date: this.opts.date ?? localDate(), main: o.main, text, engine: engineFor(text, o.engine ?? this.opts.engine), latexmk: o.latexmk, projectFiles: o.projectFiles, rootOutDir: o.rootOutDir, caseInsensitive: o.caseInsensitive, graph });
       } catch (e) {
         return { ok: false, error: String(e) };
       }

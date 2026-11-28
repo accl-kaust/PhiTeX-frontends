@@ -29,7 +29,7 @@ import { StatusItem, type EngineStatus } from "./status.ts";
 import { texEngineOf } from "./texengine.ts";
 import { INSTALL_URL, nativeProblem, probeNative, type Native } from "./native.ts";
 import { latexmkFiles } from "../../../common/src/viewer/latexmkrc.ts";
-import { BINARY, CoreFiles, DiskSync, jobPdf, readProject, TEXT, type Held } from "./project.ts";
+import { BINARY, caseInsensitive, CoreFiles, DiskSync, jobPdf, readProject, TEXT, type Held } from "./project.ts";
 import { skippedLine, type Skipped } from "../../../common/src/entries.ts";
 
 /**
@@ -428,7 +428,8 @@ async function preview(ctx: vscode.ExtensionContext, root: string, log: vscode.O
       return undefined;
     }
   });
-  const r = await session.request({ op: "open", main, files: project.files, engine, latexmk: rc && { files: rc, exact: false }, projectFiles: rc && [...Object.keys(project.files), ...Object.keys(project.binaries)] } as never);
+  // (a folder on a case-insensitive file system: a name in another case is its file, as pdflatex there finds it)
+  const r = await session.request({ op: "open", main, files: project.files, engine, latexmk: rc && { files: rc, exact: false }, projectFiles: rc && [...Object.keys(project.files), ...Object.keys(project.binaries)], caseInsensitive: caseInsensitive(folder, main) } as never);
   if (!r.ok) {
     log.appendLine(`open: ${r.error}`);
     void vscode.window.showErrorMessage(`PhiTeX: ${r.error}`);
@@ -664,6 +665,8 @@ function nativeFailed(n: Exclude<Native, { ok: true }>, open: () => unknown): vo
  */
 async function downloads(ctx: vscode.ExtensionContext): Promise<"builtin" | "watch" | null> {
   if (ctx.globalState.get("phitex.downloads") === "allowed") return "builtin";
+  // (under VS Code's test runner, which shows no dialog and keeps no state: allowed, apps/vscode/test/vscode/)
+  if (ctx.extensionMode === vscode.ExtensionMode.Test) return "builtin";
   const cmd = vscode.workspace.getConfiguration("phitex").get<string>("path") || "phitex";
   // (in Restricted Mode, the native command is neither run nor offered)
   const watch = vscode.workspace.isTrusted && (await phitexRuns(cmd));

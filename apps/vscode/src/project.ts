@@ -10,6 +10,7 @@
 // events, a test node's.
 
 import { readdir, readFile, readlink, realpath, stat } from "node:fs/promises";
+import { statSync } from "node:fs";
 import { createHash } from "node:crypto";
 import { dirname, join, resolve } from "node:path";
 import { relPath } from "./changes.ts";
@@ -130,6 +131,23 @@ export async function readWalked(folder: string, w: Walked, only?: RegExp): Prom
     }
   }
   return { files, binaries, skipped, links: w.links };
+}
+
+/**
+ * Whether the folder's file system finds a name in another case (macOS's
+ * and Windows's by default, a case-sensitive volume not): its file `rel`
+ * looked for with its letters' case swapped, the same file. A name with
+ * no letters: the system's default.
+ */
+export function caseInsensitive(folder: string, rel: string, platform: string = process.platform): boolean {
+  const swapped = rel.replace(/\p{L}/gu, (c) => (c === c.toLowerCase() ? c.toUpperCase() : c.toLowerCase()));
+  if (swapped === rel) return platform === "win32" || platform === "darwin";
+  try {
+    const [a, b] = [statSync(join(folder, rel)), statSync(join(folder, swapped))];
+    return a.ino === b.ino && a.dev === b.dev;
+  } catch {
+    return false;
+  }
 }
 
 /** Whether `rel` (a path from the folder, "/"-separated) is in a folder walk() reads. */

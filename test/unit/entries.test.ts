@@ -13,7 +13,7 @@ import { execFileSync } from "node:child_process";
 import { createServer } from "node:net";
 import { join } from "node:path";
 import { tmpdir } from "node:os";
-import { DiskSync, readProject, readWalked, walkProject } from "../../apps/vscode/src/project.ts";
+import { caseInsensitive, DiskSync, readProject, readWalked, walkProject } from "../../apps/vscode/src/project.ts";
 import { findMain, relPath, texRoot, watchRoot } from "../../apps/vscode/src/changes.ts";
 import { skippedFor, skippedLine } from "../../common/src/entries.ts";
 import { readZip } from "../../common/src/zip.ts";
@@ -338,4 +338,29 @@ test("a watch's preview names its files from where phitex watch runs: the main f
   assert.equal(watchRoot("/ws", "main.tex", false), "/ws");
   assert.equal(watchRoot("/ws", "notes/paper-a/main.tex", true), "/ws");
   assert.equal(watchRoot("C:\\ws", "a/b.tex", false), "C:\\ws/a");
+});
+
+test("whether the folder's file system finds a name in another case: probed with the main file's name swapped", () => {
+  const f = project();
+  try {
+    const folds = (() => {
+      writeFileSync(join(f, "probe"), "x");
+      try {
+        return execFileSync("ls", [join(f, "PROBE")], { stdio: "pipe" }).length > 0;
+      } catch {
+        return false;
+      }
+    })();
+    assert.equal(caseInsensitive(f, "main.tex"), folds);
+    // (two files whose names differ in case only: a case-sensitive one's, two files)
+    if (!folds) {
+      writeFileSync(join(f, "MAIN.TEX"), "other");
+      assert.equal(caseInsensitive(f, "main.tex"), false);
+    }
+    // (no letters: the system's default)
+    assert.equal(caseInsensitive(f, "1", "darwin"), true);
+    assert.equal(caseInsensitive(f, "1", "linux"), false);
+  } finally {
+    done(f);
+  }
 });
