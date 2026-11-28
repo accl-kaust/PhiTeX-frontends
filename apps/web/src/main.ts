@@ -27,6 +27,7 @@ import { ENGINES, approximable, resolve, shimTexts, type Engine, type EngineChoi
 import { ago } from "../../../common/src/viewer/commits.ts";
 import { StripPages } from "../../../common/src/strippages.ts";
 import { TEXT, readZip } from "../../../common/src/zip.ts";
+import { skippedLine } from "../../../common/src/entries.ts";
 import { cacheStats, clearCache } from "../../../common/src/wasm/host.ts";
 import { graphsOn, setGraphsOn } from "../../../common/src/wasm/graphs.ts";
 import { WorkerCore } from "./core.ts";
@@ -751,7 +752,9 @@ export async function mount(el: HTMLElement, o: MountOptions = {}): Promise<Web>
       if (!Object.keys(files).some((p) => p.endsWith(".tex"))) return say(`${f.name} has no .tex file.`, true);
       const name = f.name.replace(/\.zip$/i, "");
       await newProject({ id: newId(), name, files, binaries: z.binaries, main: mainOf(files), engine: "auto", updated: Date.now() });
-      say(`${name}: ${Object.keys(files).length} text files, ${Object.keys(z.binaries).length} others`);
+      // (an entry that can't be read: skipped and named, the rest read; entries.ts)
+      const skipped = skippedLine(z.skipped, 3);
+      say(`${name}: ${Object.keys(files).length} text files, ${Object.keys(z.binaries).length} others${skipped ? `; ${skipped}` : ""}`);
     } catch (e) {
       say(`Couldn't read ${f.name}: ${e}`, true);
     }

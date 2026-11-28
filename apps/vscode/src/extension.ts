@@ -9,7 +9,6 @@
 // words marked on the page); a double-click on a page opens its source.
 
 import * as vscode from "vscode";
-import { readFile } from "node:fs/promises";
 import { readFileSync } from "node:fs";
 import { AbstractMessageReader, AbstractMessageWriter, CloseAction, ErrorAction, ExecuteCommandRequest, LanguageClient, RevealOutputChannelOn, State, type DataCallback, type LanguageClientOptions, type Message, type ShowDocumentParams, type ShowDocumentResult } from "vscode-languageclient/node";
 import { join } from "node:path";
@@ -30,23 +29,36 @@ import { StatusItem, type EngineStatus } from "./status.ts";
 import { texEngineOf } from "./texengine.ts";
 import { INSTALL_URL, nativeProblem, probeNative, type Native } from "./native.ts";
 import { latexmkFiles } from "../../../common/src/viewer/latexmkrc.ts";
-import { BINARY, CoreFiles, DiskSync, jobPdf, TEXT, walk, type Held } from "./project.ts";
+import { BINARY, CoreFiles, DiskSync, jobPdf, readProject, TEXT, type Held } from "./project.ts";
+import { skippedLine, type Skipped } from "../../../common/src/entries.ts";
 
-/** The project in `folder`: its text files (the open documents' text over what is on disk) and its binary ones. */
-async function loadProject(folder: string): Promise<{ files: Record<string, string>; binaries: Record<string, Uint8Array> }> {
-  const files: Record<string, string> = {};
-  const binaries: Record<string, Uint8Array> = {};
-  for (const p of await walk(folder)) {
-    const r = relPath(folder, p);
-    if (!r) continue;
-    if (BINARY.test(p)) binaries[r] = new Uint8Array(await readFile(p));
-    else files[r] = await readFile(p, "utf8");
-  }
+/**
+ * The project in `folder`: its text files (the open documents' text over
+ * what is on disk) and its binary ones, read as project.ts's readProject
+ * reads them. What can't be read is skipped and named once in the log
+ * (common/src/entries.ts's rule), the rest read: a link that leads
+ * nowhere, a file gone mid-read, a folder not readable never stop a
+ * preview. An error that is the machine's (EIO, too many files open) is
+ * said as a warning too.
+ */
+async function loadProject(folder: string, log?: vscode.OutputChannel, only?: RegExp): Promise<{ files: Record<string, string>; binaries: Record<string, Uint8Array>; skipped: Skipped[]; links: Map<string, string> }> {
+  const p = await readProject(folder, only);
   for (const d of vscode.workspace.textDocuments) {
     const r = d.uri.scheme === "file" ? relPath(folder, d.uri.fsPath) : null;
-    if (r && TEXT.test(r)) files[r] = d.getText();
+    if (r && TEXT.test(r) && (!only || only.test(r))) p.files[r] = d.getText();
   }
-  return { files, binaries };
+  const line = skippedLine(p.skipped);
+  if (line) log?.appendLine(line);
+  const failed = p.skipped.filter((k) => k.failure);
+  if (failed.length) void vscode.window.showWarningMessage(`PhiTeX: couldn't read ${failed.map((k) => `${k.path} (${k.why})`).join(", ")}.`);
+  return p;
+}
+
+/** Why the main file asked for (the setting's, else the editor's) can't be built: the walk skipped it and no editor holds its text (none: it can). */
+function mainUnreadable(main: string | null | undefined, project: { files: Record<string, string>; skipped: Skipped[] }): string | undefined {
+  if (!main || main in project.files) return undefined;
+  const k = project.skipped.find((s) => s.path === main);
+  return k && `PhiTeX: can't read the main file ${main} (${k.why}).`;
 }
 
 /** The PDF `transport` gives, saved where the user says. */
@@ -318,9 +330,11 @@ async function preview(ctx: vscode.ExtensionContext, root: string, log: vscode.O
   // (the folder watched from before it is read: a change after the read is
   // heard, given to the core once the document is open: project.ts's DiskSync)
   const disk = diskEvents(folder);
-  const project = await loadProject(folder);
+  const project = await loadProject(folder, log);
   const main = settings().main ?? findMain(project.files, ed ? (relPath(folder, ed.document.uri.fsPath) ?? undefined) : undefined);
-  if (!main) return void (disk.dispose(), vscode.window.showErrorMessage("PhiTeX: no .tex file with \\documentclass in this folder."));
+  // (the main file itself can't be read: an error, not a skip)
+  const unread = mainUnreadable(settings().main ?? (ed && relPath(folder, ed.document.uri.fsPath)), project);
+  if (!main || unread) return void (disk.dispose(), vscode.window.showErrorMessage(unread ?? "PhiTeX: no .tex file with \\documentclass in this folder."));
   // (the job's own PDF is its output, not one of its files)
   delete project.binaries[jobPdf(main)];
   builtinFolder = folder;
@@ -426,6 +440,7 @@ async function preview(ctx: vscode.ExtensionContext, root: string, log: vscode.O
     folder,
     main,
     given: { ...project.files, ...project.binaries },
+    links: project.links,
     held: (rel) => held(folder, rel),
     sink: {
       give(rel, bytes) {
@@ -688,14 +703,13 @@ async function previewWatch(ext: vscode.Uri, folder: string, ed: vscode.TextEdit
 async function startWatch(ext: vscode.Uri, folder: string, ed: vscode.TextEditor | undefined, log: vscode.OutputChannel): Promise<void> {
   // (the one place the native command starts: never in Restricted Mode, whoever asks)
   if (!vscode.workspace.isTrusted) return restricted();
-  const files: Record<string, string> = {};
-  for (const p of await walk(folder)) {
-    const r = relPath(folder, p);
-    if (r && /\.tex$/i.test(r)) files[r] = await readFile(p, "utf8");
-  }
+  // (the folder's .tex files, to find the main one: what can't be read skipped and named, project.ts)
+  const texts = await loadProject(folder, log, /\.tex$/i);
+  const files = texts.files;
   const active = ed ? (relPath(folder, ed.document.uri.fsPath) ?? undefined) : undefined;
   const main = settings().main ?? findMain(files, active);
-  if (!main) return void vscode.window.showErrorMessage("PhiTeX: no .tex file with \\documentclass in this folder.");
+  const unread = mainUnreadable(settings().main ?? active, texts);
+  if (!main || unread) return void vscode.window.showErrorMessage(unread ?? "PhiTeX: no .tex file with \\documentclass in this folder.");
   const setting = vscode.workspace.getConfiguration("phitex").get<string>("path") || "phitex";
   // (which file that is, and whether it can: a missing or old one said once, nothing started)
   const native = await probeNative(setting, folder);

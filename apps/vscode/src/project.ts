@@ -9,10 +9,11 @@
 // disk. No vscode import: the extension feeds it its FileSystemWatcher's
 // events, a test node's.
 
-import { readdir, readFile, stat } from "node:fs/promises";
+import { readdir, readFile, readlink, realpath, stat } from "node:fs/promises";
 import { createHash } from "node:crypto";
-import { join } from "node:path";
+import { dirname, join, resolve } from "node:path";
 import { relPath } from "./changes.ts";
+import { skippedFor, type Skipped } from "../../../common/src/entries.ts";
 
 /** The project's text files (what the core reads as source), and the binary ones it is given apart. */
 export const TEXT = /\.(tex|sty|cls|bib|bst|cfg|def|clo|fd|ltx|bbx|cbx|lbx|dtx|ins|txt|csv|dat|tikz|pgf|bbl)$/i;
@@ -23,17 +24,112 @@ const SKIP = new Set([".git", "node_modules", ".vscode", "out", "build", ".phite
 /** The most files read from a folder (a project, not a home directory). */
 const MAX_FILES = 4000;
 
-/** The project's files under `dir`, absolute. */
-export async function walk(dir: string, out: string[] = []): Promise<string[]> {
-  for (const e of await readdir(dir, { withFileTypes: true })) {
-    if (out.length >= MAX_FILES) break;
-    if (e.name.startsWith(".") && e.isDirectory()) continue;
+/**
+ * What a walk of a folder found: the project's files (absolute paths),
+ * the entries that can't be read (common/src/entries.ts's rule: skipped,
+ * named once by the caller, the rest walked), and the folder's links (a
+ * link's path from the folder, and the absolute path it leads to): a
+ * change where a link leads is a change of the link's file (DiskSync).
+ */
+export interface Walked {
+  paths: string[];
+  skipped: Skipped[];
+  links: Map<string, string>;
+}
+
+/**
+ * The project's files under `dir`, as TeX run there reads them: a link
+ * followed, to a file or a folder, inside the folder or out of it (a
+ * folder reached by two names has its files under both, as TeX finds
+ * them by either); a link back to a folder it is in, not again (a loop).
+ * What can't be read is skipped, each said in `skipped`: a link that
+ * leads nowhere or round a loop, a folder or file gone between the
+ * listing and its read, one whose permission is denied, a FIFO, socket or
+ * device with a project file's name (whose read would wait for ever).
+ * `root`: the folder names are from (`dir` itself by default).
+ */
+export async function walkProject(dir: string, root = dir): Promise<Walked> {
+  const out: Walked = { paths: [], skipped: [], links: new Map() };
+  await walkInto(dir, root, out, new Set());
+  return out;
+}
+
+/** The project's files under `dir`, absolute (walkProject's, what it skipped left out). */
+export async function walk(dir: string): Promise<string[]> {
+  return (await walkProject(dir)).paths;
+}
+
+async function walkInto(dir: string, root: string, out: Walked, above: Set<string>): Promise<void> {
+  const rel = (p: string) => relPath(root, p) ?? p;
+  let real: string;
+  let entries: import("node:fs").Dirent[];
+  try {
+    real = await realpath(dir);
+    entries = await readdir(dir, { withFileTypes: true });
+  } catch (e) {
+    out.skipped.push(skippedFor(rel(dir), e));
+    return;
+  }
+  // (a folder it is already in, reached again by a link: a loop)
+  if (above.has(real)) return;
+  const inside = new Set(above).add(real);
+  entries.sort((a, b) => (a.name < b.name ? -1 : a.name > b.name ? 1 : 0));
+  for (const e of entries) {
+    if (out.paths.length >= MAX_FILES) break;
     if (SKIP.has(e.name)) continue;
     const p = join(dir, e.name);
-    if (e.isDirectory()) await walk(p, out);
-    else if (TEXT.test(e.name) || BINARY.test(e.name)) out.push(p);
+    let folder = e.isDirectory();
+    let file = e.isFile();
+    if (e.isSymbolicLink()) {
+      try {
+        out.links.set(rel(p), resolve(dirname(p), await readlink(p)));
+      } catch {
+        // (gone already: said below)
+      }
+      try {
+        const s = await stat(p);
+        folder = s.isDirectory();
+        file = s.isFile();
+      } catch (err) {
+        out.skipped.push(skippedFor(rel(p), err));
+        continue;
+      }
+    }
+    if (folder) {
+      if (!e.name.startsWith(".")) await walkInto(p, root, out, inside);
+    } else if (TEXT.test(e.name) || BINARY.test(e.name)) {
+      if (file) out.paths.push(p);
+      else out.skipped.push({ path: rel(p), why: "not a file (a FIFO, a socket or a device)" });
+    }
   }
-  return out;
+}
+
+/**
+ * The project's files under `folder` read (those `only` matches, all by
+ * default), by path from it: the text files as text, the rest as bytes;
+ * what the walk and the reads could not read in `skipped` (a file gone
+ * between the two, its permission denied), the rest read all the same.
+ */
+export async function readProject(folder: string, only?: RegExp): Promise<{ files: Record<string, string>; binaries: Record<string, Uint8Array>; skipped: Skipped[]; links: Map<string, string> }> {
+  return readWalked(folder, await walkProject(folder), only);
+}
+
+/** The files walk `w` of `folder` found, read as readProject reads them (one gone since the walk: skipped). */
+export async function readWalked(folder: string, w: Walked, only?: RegExp): Promise<{ files: Record<string, string>; binaries: Record<string, Uint8Array>; skipped: Skipped[]; links: Map<string, string> }> {
+  const files: Record<string, string> = {};
+  const binaries: Record<string, Uint8Array> = {};
+  const skipped = [...w.skipped];
+  for (const p of w.paths) {
+    const r = relPath(folder, p);
+    if (!r || (only && !only.test(r))) continue;
+    try {
+      if (BINARY.test(p)) binaries[r] = new Uint8Array(await readFile(p));
+      else files[r] = await readFile(p, "utf8");
+    } catch (e) {
+      skipped.push(skippedFor(r, e));
+    }
+  }
+  return { files, binaries, skipped, links: w.links };
 }
 
 /** Whether `rel` (a path from the folder, "/"-separated) is in a folder walk() reads. */
@@ -119,6 +215,8 @@ export interface DiskSyncOptions {
   given: Record<string, Uint8Array | string>;
   held(rel: string): Held;
   sink: DiskSink;
+  /** The folder's links (walkProject's): a change where one leads is the link's file's. */
+  links?: Map<string, string>;
   /** How long a burst of events is waited out (an atomic save's create, rename and delete; FSEvents' coalescing), in ms. */
   quiet?: number;
   log?(s: string): void;
@@ -146,16 +244,35 @@ export class DiskSync {
   /** The flush running (the next waits for it: the disk read in order). */
   private running: Promise<void> = Promise.resolve();
   private disposed = false;
+  /** The folder's links, by path from it, and where each leads (absolute). */
+  private links: Map<string, string>;
+  /** The paths said to be unreadable and never given (said once). */
+  private named = new Set<string>();
 
   constructor(o: DiskSyncOptions) {
     this.o = o;
+    this.links = new Map(o.links ?? []);
     for (const [rel, b] of Object.entries(o.given)) this.known.set(rel, digest(b));
   }
 
   /** An event of the watcher's at `path` (absolute). */
   touched(path: string): void {
+    if (this.disposed) return;
+    // (where a link leads: the link's file changed too, as TeX reads it through
+    // the link; a link that led nowhere and leads somewhere again, read again)
+    const p = path.replace(/\\/g, "/");
+    for (const [link, to] of this.links) {
+      const t = to.replace(/\\/g, "/");
+      if (p === t) this.touch(link);
+      else if (p.startsWith(t + "/")) this.touch(link + p.slice(t.length));
+      else if (t.startsWith(p + "/")) this.touch(link);
+    }
     const rel = relPath(this.o.folder, path);
-    if (this.disposed || rel === null || !readFolder(rel) || SKIP.has(rel.split("/").pop() ?? "")) return;
+    if (rel !== null) this.touch(rel);
+  }
+
+  private touch(rel: string): void {
+    if (!readFolder(rel) || SKIP.has(rel.split("/").pop() ?? "")) return;
     this.pending.add(rel);
     clearTimeout(this.timer);
     this.timer = setTimeout(() => void this.flush(), this.o.quiet ?? 150);
@@ -178,7 +295,10 @@ export class DiskSync {
    */
   async rescan(): Promise<void> {
     // (the files there now, and those given before, a removed one among them)
-    for (const p of await walk(this.o.folder)) this.touched(p);
+    const w = await walkProject(this.o.folder);
+    for (const [k, v] of w.links) this.links.set(k, v);
+    for (const p of w.paths) this.touched(p);
+    for (const s of w.skipped) this.touched(join(this.o.folder, s.path));
     for (const rel of this.known.keys()) this.touched(join(this.o.folder, rel));
     return this.flush();
   }
@@ -193,13 +313,33 @@ export class DiskSync {
     const { folder, main, held, sink } = this.o;
     // (each path as it is now: a file, a folder's files, or gone with what was under it)
     const now = new Set<string>();
+    // (what can't be read: given as gone, said with why)
+    const why = new Map<string, string>();
     for (const rel of paths) {
       const at = join(folder, rel);
-      const s = await stat(at).catch(() => null);
+      let s: Awaited<ReturnType<typeof stat>> | null = null;
+      try {
+        s = await stat(at);
+      } catch (e) {
+        const k = skippedFor(rel, e);
+        if (!/^ENOENT/.test(k.why)) why.set(rel, k.why);
+      }
       // (a folder walk() would not enter: none of its files)
       if (s?.isDirectory()) {
-        if (!rel.split("/").pop()?.startsWith(".")) for (const p of await walk(at)) now.add(relPath(folder, p) ?? "");
-      } else if (s) now.add(rel);
+        if (!rel.split("/").pop()?.startsWith(".")) {
+          const w = await walkProject(at, folder);
+          for (const [k, v] of w.links) this.links.set(k, v);
+          for (const p of w.paths) now.add(relPath(folder, p) ?? "");
+          // (an entry below it that can't be read: gone, with what was given under it)
+          for (const k of w.skipped) {
+            why.set(k.path, k.why);
+            now.add(k.path);
+            for (const g of this.known.keys()) if (g.startsWith(k.path + "/")) (why.set(g, k.why), now.add(g));
+          }
+        }
+      } else if (s?.isFile()) now.add(rel);
+      else if (s) (why.set(rel, "not a file (a FIFO, a socket or a device)"), now.add(rel));
+      // (gone, a link now leading nowhere among them: what was under it too)
       else for (const k of this.known.keys()) if (k === rel || k.startsWith(rel + "/")) now.add(k);
     }
     const build: string[] = [];
@@ -209,13 +349,25 @@ export class DiskSync {
       if (!rel || !projectFile(rel) || rel === jobPdf(main)) continue;
       const h = held(rel);
       if (h === "unsaved") continue;
-      const bytes = await readFile(join(folder, rel)).then((b) => new Uint8Array(b), () => null);
+      const bytes = why.has(rel)
+        ? null
+        : await readFile(join(folder, rel)).then(
+            (b) => new Uint8Array(b),
+            (e) => {
+              const k = skippedFor(rel, e);
+              if (!/^ENOENT/.test(k.why)) why.set(rel, k.why);
+              return null;
+            },
+          );
       const was = this.known.get(rel);
+      // (one that can't be read and was never given: said once, nothing given)
+      if (!bytes && was === undefined && why.has(rel) && !this.named.has(rel)) (this.named.add(rel), said.push(`${rel} (skipped, can't be read: ${why.get(rel)})`));
+      if (bytes) this.named.delete(rel);
       if (bytes ? was === digest(bytes) : was === undefined) continue;
       if (bytes) this.known.set(rel, digest(bytes));
       else this.known.delete(rel);
       if (this.disposed) return;
-      said.push(`${rel}${bytes ? "" : " (removed)"}${h ? " (the editor's buffer builds)" : ""}`);
+      said.push(`${rel}${bytes ? "" : why.has(rel) ? ` (skipped, can't be read: ${why.get(rel)})` : " (removed)"}${h ? " (the editor's buffer builds)" : ""}`);
       if (rel === main) {
         // (a main file removed: its last text stands, as the watch's)
         if (bytes && !h) sink.setMain(new TextDecoder().decode(bytes));
