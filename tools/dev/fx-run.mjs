@@ -83,11 +83,23 @@ if (!(await up())) {
   // (PHITEX_FXLOG=file: every console, the background page's and its workers' too, mirrored to Firefox's stdout, kept there)
   const log = process.env.PHITEX_FXLOG;
   if (log) fs.writeFileSync(path.join(profile, "user.js"), 'user_pref("devtools.console.stdout.content", true);\nuser_pref("devtools.console.stdout.chrome", true);\nuser_pref("browser.dom.window.dump.enabled", true);\n');
-  const out = log ? fs.openSync(log, "a") : "ignore";
+  // (its output to a file, never a pipe: this Firefox outlives the run that starts it)
+  const said = log ?? path.join(profile, "firefox.log");
+  const from = fs.existsSync(said) ? fs.statSync(said).size : 0;
+  const out = fs.openSync(said, "a");
   // (no --no-remote: Firefox 157 then starts no profile, "Could not find profile folder", and no BiDi;
   // a scenario's Firefox is headless)
-  spawn("firefox", ["--profile", profile, ...(sc || process.env.PHITEX_HEADLESS ? ["--headless"] : []), "--remote-debugging-port", String(PORT), "about:blank"], { detached: true, stdio: ["ignore", out, out] }).unref();
-  for (let i = 0; i < 40 && !(await up()); i++) await sleep(250);
+  const fx = spawn("firefox", ["--profile", profile, ...(sc || process.env.PHITEX_HEADLESS ? ["--headless"] : []), "--remote-debugging-port", String(PORT), "about:blank"], { detached: true, stdio: ["ignore", out, out] });
+  let exited = null;
+  fx.once("exit", (code, sig) => (exited = sig ?? code));
+  fx.unref();
+  // (ready when Firefox says so, its "WebDriver BiDi listening on ws://…" line, however long a cold start
+  // takes; a Firefox that exits first fails the run with what it said, not with a later "no BiDi")
+  const text = () => fs.readFileSync(said, "utf8").slice(from);
+  while (!/WebDriver BiDi listening on ws:/.test(text())) {
+    if (exited !== null) throw new Error(`Firefox exited (${exited}) before its BiDi listened:\n${text().slice(-2000)}`);
+    await sleep(100);
+  }
 }
 
 console.log(`Firefox on :${PORT}, ${dev}`);
