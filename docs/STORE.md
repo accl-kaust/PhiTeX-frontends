@@ -84,7 +84,7 @@ release before it uploads):
 
 **Category:** Tools (Chrome: Productivity › Tools; Firefox: Other) ·
 **Language:** English · **Homepage:** https://phitex.org/overleaf.html ·
-**Support:** https://github.com/accl-kaust/PhiTeX-frontends/issues
+**Support:** https://github.com/accl-kaust/PhiTeX/issues
 
 **Graphics** (in `store/`):
 - Icon: `icon-128.png` (128×128, the extension's own)
