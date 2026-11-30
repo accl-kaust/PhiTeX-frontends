@@ -1,0 +1,71 @@
+{
+ "project": "test/scenarios/ci",
+ "name": "opening-zoom",
+ "nofirst": true,
+ "noidle": true,
+ "//": "An opening at a zoom where only a band of the page is in view (161%): its drawing is in the page-shaped box (narrow here), its layer the whole sheet in view, so the page never shows beside it and its sweep is never cut at the box's edges (before: a 641 px column of stripes over the page).",
+ "storage": {
+  "tipsSeen": [
+   "compare",
+   "timing",
+   "clean",
+   "dark",
+   "blame"
+  ]
+ },
+ "steps": [
+  {
+   "settings": {
+    "viewPrefs": {
+     "opening": "kaust",
+     "zoom": "1.61"
+    }
+   }
+  },
+  {
+   "start": {
+    "zip": "hold",
+    "pane": "late"
+   },
+   "until": "__phitexBoot().then((b) => /^Downloading the project from Overleaf/.test(b.stage))"
+  },
+  {
+   "eval": "mockShowPane()",
+   "page": true
+  },
+  {
+   "wait": 1500
+  },
+  {
+   "what": "the frame narrower than the sheet in view, the layer the whole sheet",
+   "check": "(() => { const P = document.querySelector('phitex-preview').shadowRoot, s = P.querySelector('#opening .sheet').getBoundingClientRect(), art = P.querySelector('#opening .sheet > .art'), L = P.querySelector('#opening .sheet > div:not(.art)').shadowRoot, o = L.querySelector('.phx-o').getBoundingClientRect(), f = L.querySelector('.phx-f').getBoundingClientRect(), a = art.getBoundingClientRect(); const near = (x, y) => Math.abs(x - y) < 1.5; return [f.width < s.width - 40, near(o.left, s.left) && near(o.right, s.right) && near(o.top, s.top) && near(o.bottom, s.bottom), near(f.left, a.left) && near(f.width, a.width) && near(f.top, a.top) && near(f.height, a.height)]; })()",
+   "is": [
+    true,
+    true,
+    true
+   ]
+  },
+  {
+   "shot": "kaust-zoomed-playing"
+  },
+  {
+   "eval": "window.__sweep = new Promise((ok) => { const t0 = Date.now(); const f = () => { const P = document.querySelector('phitex-preview')?.shadowRoot, L = P?.querySelector('#opening .sheet > div:not(.art)')?.shadowRoot, o = L?.querySelector('.phx-o.sweep'); if (o) { const s = P.querySelector('#opening .sheet').getBoundingClientRect(), r = o.getBoundingClientRect(), f = L.querySelector('.phx-f').getBoundingClientRect(), a = P.querySelector('#opening .sheet > .art').getBoundingClientRect(), n = (x, y) => Math.abs(x - y) < 1.5; return ok([n(r.left, s.left), n(r.right, s.right), n(r.top, s.top), n(r.bottom, s.bottom), n(f.left, a.left), n(f.width, a.width), n(f.top, a.top), n(f.height, a.height)].every(Boolean) || [s.left, s.right, r.left, r.right, f.left, f.width, a.left, a.width]); } if (Date.now() - t0 > 60000) return ok('no sweep'); requestAnimationFrame(f); }; f(); }), 1"
+  },
+  {
+   "zipmode": "ok",
+   "until": "!!document.querySelector('phitex-preview')?.shadowRoot?.querySelector('.slot svg.page, .slot canvas') && document.querySelector('phitex-preview')?.shadowRoot.querySelector('#opening').hidden",
+   "ms": 60000
+  },
+  {
+   "what": "the sweep over the whole sheet in view",
+   "check": "window.__sweep",
+   "is": true
+  },
+  {
+   "moving": "#opening .sheet",
+   "is": false,
+   "ms": 0,
+   "what": "gone with the first page"
+  }
+ ]
+}
