@@ -24,6 +24,8 @@ declare const PHITEX_ROOT: string;
 /** What the webview says to the extension host (`ch` 2: a compare's own document's core, compare.ts). */
 export type Up =
   | { t: "hello" }
+  /** The main file picked (the preview's strip, or Settings' Main file). */
+  | { t: "main"; main: string }
   | { t: "req"; id: number; op: { op: string; [k: string]: unknown }; ch?: 2 }
   | { t: "pdf" }
   | { t: "log"; s: string }
@@ -49,7 +51,9 @@ export type Down =
   /** The engine lost (the watch exited, the core trapped): the pages dimmed under a banner saying why. */
   | { t: "connection"; up: boolean; why?: string }
   /** A phitex.* setting changed in VS Code: read them again (the dialog's rows, the panel's own choices). */
-  | { t: "settings" };
+  | { t: "settings" }
+  /** The main file built, the ones to pick from, and whether to ask which (no choice made yet for the folder). */
+  | { t: "mains"; names: string[]; main: string; ask: boolean };
 
 const vscode = acquireVsCodeApi();
 const up = (m: Up) => vscode.postMessage(m);
@@ -161,7 +165,7 @@ const panel = new Panel(
     // (the page's fetch: the viewer asks for a page once at a time, settled when it is drawn)
     onNeed: (k) => shown().fetch(k),
     onPdf: () => up({ t: "pdf" }),
-    onMain: () => {},
+    onMain: (main) => up({ t: "main", main }),
     onReload: () => void session.resync(),
     // (Rebuild: the engine builds again now, every file it read checked on disk
     // (the watch's `r`); Clean rebuild: from the start, the project read again, no
@@ -272,7 +276,6 @@ async function vscodeSettings(): Promise<SettingsGroup[]> {
     {
       title: "Project",
       rows: [
-        { id: "v-main", label: "Main file", help: "phitex.main: empty, the open file if it has \\documentclass", kind: "action", button: c.main ? String(c.main) : "The open file", set: open("main") },
         { id: "v-tex", label: "Engine", help: "What the project needs: a % !TEX program line in its main file, else its preamble", kind: "choice", options: [["auto", "Auto"], ["pdflatex", "pdfLaTeX"], ["xelatex", "XeLaTeX"]], value: String(c.texEngine ?? "auto"), set: set("texEngine") },
       ],
     },
@@ -399,6 +402,7 @@ addEventListener("message", (m: MessageEvent<Down>) => {
   const d = m.data;
   if (d.t === "texts") (now = { main: d.main, files: d.files }), panel.docName(d.main), changed.forEach((f) => f()), gotTexts?.();
   if (d.t === "cmp-ready") (ready?.(d.error), (ready = undefined));
+  if (d.t === "mains") panel.mains(d.names, d.main, d.ask);
 });
 
 up({ t: "hello" });

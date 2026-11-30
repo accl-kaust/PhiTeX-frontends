@@ -47,6 +47,37 @@ export function findMain(files: Record<string, string>, active?: string): string
 }
 
 /**
+ * The main file's candidates: every .tex file with a \documentclass (`all`, nearest the
+ * folder's top first, then by name), and the one the project names plainly, with why: the
+ * editor's `% !TEX root` ("root"), the editor's own \documentclass ("active"), the folder's
+ * only one ("only"); `main` absent: several, none plain, the writer asked. Null: none at all.
+ */
+export function mainChoice(files: Record<string, string>, active?: string): { main?: string; why?: "root" | "only"; all: string[] } | null {
+  const has = (n: string) => /\.tex$/i.test(n) && /(^|\n)[^%\n]*\\documentclass/.test(files[n] ?? "");
+  // (the likeliest first: the one that inputs the most of the project's files (a paper's main
+  // file its sections; a note or a scratch document none), then nearest the folder's top, then by name)
+  const inputs = (n: string): number => {
+    const dir = n.includes("/") ? n.slice(0, n.lastIndexOf("/") + 1) : "";
+    const text = (files[n] ?? "").replace(/(^|[^\\])%.*$/gm, "$1");
+    let k = 0;
+    for (const m of text.matchAll(/\\(?:input|include|subfile|import\{[^}]*\}|subimport\{[^}]*\})\s*\{([^}]+)\}/g)) {
+      const f = m[1].trim().replace(/^\.\//, "");
+      if ([f, `${f}.tex`, `${dir}${f}`, `${dir}${f}.tex`].some((c) => c in files)) k++;
+    }
+    return k;
+  };
+  const all = Object.keys(files)
+    .filter(has)
+    .map((n) => ({ n, k: inputs(n), d: n.split("/").length }))
+    .sort((a, b) => b.k - a.k || a.d - b.d || a.n.localeCompare(b.n))
+    .map((x) => x.n);
+  if (!all.length) return null;
+  const root = active && texRoot(active, files[active] ?? "");
+  if (root && has(root)) return { main: root, why: "root", all };
+  return all.length === 1 ? { main: all[0], why: "only", all } : { all };
+}
+
+/**
  * The main file `% !TEX root = PATH` names in `text` (its first 20 lines),
  * a path from the folder of `file` (both from the project's folder, "/"
  * between folders; a backslash taken as one): from the project's

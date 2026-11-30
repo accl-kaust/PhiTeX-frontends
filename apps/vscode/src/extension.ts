@@ -16,7 +16,8 @@ import { availableParallelism } from "node:os";
 import { setPlatform } from "../../../common/src/platform.ts";
 import type { CoreTransport } from "../../../common/src/viewer/session.ts";
 import type { Core, CoreSession } from "../../../common/src/wasm/core.ts";
-import { findMain, relPath, watchRoot } from "./changes.ts";
+import { mainChoice, relPath, watchRoot } from "./changes.ts";
+import type { Mains } from "./relay.ts";
 import { prefetch, startCore } from "./core.ts";
 import { keepDiffPacks, lspChannel, type CoreIndex, type LspChannel } from "../../../common/src/wasm/host.ts";
 import { fsKeyValue, nodePlatform } from "./platform.ts";
@@ -140,6 +141,7 @@ const engineSetting = () => (vscode.workspace.getConfiguration("phitex").get<str
 
 export function activate(ctx: vscode.ExtensionContext): void {
   const root = ctx.extensionPath;
+  picked = ctx.workspaceState;
   clientInfo = { name: "phitex-vscode", version: ctx.extension.packageJSON.version };
   storeDir = join(ctx.globalStorageUri.fsPath, "store");
   setPlatform(nodePlatform(root, storeDir));
@@ -182,6 +184,22 @@ export function activate(ctx: vscode.ExtensionContext): void {
     vscode.workspace.onDidChangeConfiguration((e) => void (e.affectsConfiguration("phitex.texEngine") && current && builtinView === current.view && restart())),
     vscode.commands.registerCommand("phitex.savePdf", () => (current ? current.save() : void vscode.window.showWarningMessage("PhiTeX: open the preview first."))),
     vscode.commands.registerCommand("phitex.showLog", () => log.show()),
+    // (the main file picked again: from the folder's files with a \documentclass; the preview then opens on it)
+    vscode.commands.registerCommand("phitex.chooseMain", async () => {
+      const ed = vscode.window.activeTextEditor;
+      const ws = ed ? vscode.workspace.getWorkspaceFolder(ed.document.uri) : vscode.workspace.workspaceFolders?.[0];
+      const folder = current?.folder ?? (ws?.uri.scheme === "file" ? ws.uri.fsPath : undefined);
+      if (!folder) return void vscode.window.showWarningMessage("PhiTeX: open a .tex file in a folder first.");
+      const m = mainFor(folder, (await loadProject(folder, log, /\.tex$/i)).files, undefined);
+      if (!m) return void vscode.window.showErrorMessage("PhiTeX: no .tex file with \\documentclass in this folder.");
+      const pick = await vscode.window.showQuickPick(
+        m.names.map((n) => ({ label: n, description: n === m.main && !m.ask ? "the main file now" : undefined })),
+        { title: "PhiTeX: Choose the main file", placeHolder: "The file PhiTeX builds; remembered for this folder" },
+      );
+      if (!pick) return;
+      await mainPicked(folder, pick.label, current?.folder === folder ? m.main : undefined);
+      if (current?.folder !== folder) await open(folder);
+    }),
     // (from scratch: the Wasm engine's files read again from disk first, as the watch reads them itself)
     vscode.commands.registerCommand("phitex.rebuild", async () => (await current?.rescan?.(), exec("phitex.rebuild"))),
     // (Clear cache…: with no scope, the caches listed with their sizes, one or all picked and confirmed
@@ -231,6 +249,7 @@ export function activate(ctx: vscode.ExtensionContext): void {
             ]
           : [{ label: "$(zap) Open the preview", description: "Ctrl+Alt+P", run: () => open() }]),
         { label: "$(arrow-swap) Switch engine", description: `to ${other}`, run: () => vscode.commands.executeCommand("phitex.switchEngine") },
+        { label: "$(file) Choose main file…", run: () => vscode.commands.executeCommand("phitex.chooseMain") },
         { label: "$(output) View log", run: () => log.show() },
         { label: "$(gear) Settings", run: () => vscode.commands.executeCommand("workbench.action.openSettings", "@ext:accl-kaust.phitex") },
       ];
@@ -331,9 +350,10 @@ async function preview(ctx: vscode.ExtensionContext, root: string, log: vscode.O
   // heard, given to the core once the document is open: project.ts's DiskSync)
   const disk = diskEvents(folder);
   const project = await loadProject(folder, log);
-  const main = settings().main ?? findMain(project.files, ed ? (relPath(folder, ed.document.uri.fsPath) ?? undefined) : undefined);
+  const mains = mainFor(folder, project.files, ed ? (relPath(folder, ed.document.uri.fsPath) ?? undefined) : undefined);
+  const main = mains?.main;
   // (the main file itself can't be read: an error, not a skip)
-  const unread = mainUnreadable(settings().main ?? (ed && relPath(folder, ed.document.uri.fsPath)), project);
+  const unread = mainUnreadable(main, project);
   if (!main || unread) return void (disk.dispose(), vscode.window.showErrorMessage(unread ?? "PhiTeX: no .tex file with \\documentclass in this folder."));
   // (the job's own PDF is its output, not one of its files)
   delete project.binaries[jobPdf(main)];
@@ -389,7 +409,7 @@ async function preview(ctx: vscode.ExtensionContext, root: string, log: vscode.O
   };
   const subs: vscode.Disposable[] = [
     disk,
-    relay(view, fresh, folder, () => void savePdf(session, folder, main), (s) => log.appendLine(s), tabsAt(ctx.extensionUri, view, "builtin", fresh, folder, () => void savePdf(session, folder, main), log), main),
+    relay(view, fresh, folder, () => void savePdf(session, folder, main), (s) => log.appendLine(s), tabsAt(ctx.extensionUri, view, "builtin", fresh, folder, () => void savePdf(session, folder, main), log), main, { ...mains!, pick: (m) => void mainPicked(folder, m, main) }),
     // (Compare, View log, Clear cache: what the webview asks of this host)
     // (its core started from the editor's persisted graph, the editor's own job: the diff's first build an edit of the editor's)
     compareHost(view, { root, folder, main, files: Object.keys(project.files), binaries: project.binaries, graphs: graphKv && kvGraphs(graphKv, () => folder, GRAPH_CAP, graphOn), log: (s) => log.append(s.endsWith("\n") ? s : s + "\n") }),
@@ -703,6 +723,41 @@ async function previewWatch(ext: vscode.Uri, folder: string, ed: vscode.TextEdit
   }
 }
 
+/** Each folder's main file as the writer picked it (this workspace's state, never a file in their project). */
+let picked: vscode.Memento | undefined;
+
+/**
+ * The main file to build and the ones to pick from (the preview's Main file: Settings', and the
+ * strip over the pages while `ask`): the setting phitex.main; else the editor's `% !TEX root`;
+ * else the one the writer picked for this folder, while it still has a \documentclass; else the
+ * folder's only one; else, with several, the likeliest (mainChoice's first: the one inputting
+ * the most files) built while the strip asks which. Null: no file with a \documentclass.
+ */
+function mainFor(folder: string, files: Record<string, string>, active: string | undefined): Mains | null {
+  const c = mainChoice(files, active);
+  const set = settings().main;
+  if (set) return { main: set, names: c?.all.includes(set) ? c.all : [set, ...(c?.all ?? [])], ask: false };
+  if (!c) return null;
+  if (c.why === "root") return { main: c.main!, names: c.all, ask: false };
+  const before = picked?.get<string>(`phitex.main:${folder}`);
+  if (before && c.all.includes(before)) return { main: before, names: c.all, ask: false };
+  if (c.main) return { main: c.main, names: c.all, ask: false };
+  return { main: c.all[0], names: c.all, ask: true };
+}
+
+/**
+ * The writer's pick of `main` for `folder` (the preview's strip or Settings, or the command): kept
+ * (the setting phitex.main where they set one, else this workspace's state), and the preview
+ * opened on it if it is another file than the one built.
+ */
+async function mainPicked(folder: string, main: string, built: string | undefined): Promise<void> {
+  const c = vscode.workspace.getConfiguration("phitex").inspect<string>("main");
+  const target = c?.workspaceFolderValue ? vscode.ConfigurationTarget.WorkspaceFolder : c?.workspaceValue ? vscode.ConfigurationTarget.Workspace : c?.globalValue ? vscode.ConfigurationTarget.Global : undefined;
+  if (target !== undefined) await vscode.workspace.getConfiguration("phitex").update("main", main, target);
+  else await picked?.update(`phitex.main:${folder}`, main);
+  if (built !== undefined && main !== built) await vscode.commands.executeCommand("phitex.restart");
+}
+
 async function startWatch(ext: vscode.Uri, folder: string, ed: vscode.TextEditor | undefined, log: vscode.OutputChannel): Promise<void> {
   // (the one place the native command starts: never in Restricted Mode, whoever asks)
   if (!vscode.workspace.isTrusted) return restricted();
@@ -710,8 +765,9 @@ async function startWatch(ext: vscode.Uri, folder: string, ed: vscode.TextEditor
   const texts = await loadProject(folder, log, /\.tex$/i);
   const files = texts.files;
   const active = ed ? (relPath(folder, ed.document.uri.fsPath) ?? undefined) : undefined;
-  const main = settings().main ?? findMain(files, active);
-  const unread = mainUnreadable(settings().main ?? active, texts);
+  const mains = mainFor(folder, files, active);
+  const main = mains?.main;
+  const unread = mainUnreadable(main, texts);
   if (!main || unread) return void vscode.window.showErrorMessage(unread ?? "PhiTeX: no .tex file with \\documentclass in this folder.");
   const setting = vscode.workspace.getConfiguration("phitex").get<string>("path") || "phitex";
   // (which file that is, and whether it can: a missing or old one said once, nothing started)
@@ -828,7 +884,7 @@ async function startWatch(ext: vscode.Uri, folder: string, ed: vscode.TextEditor
   subs.push(
     // (the watch's names are from where it runs: the main file's folder, as latexmk -cd; changes.ts's watchRoot;
     // the main file named from there too, for Blame's sources)
-    relay(view, link, names, () => void savePdf(link, folder, main), (s) => log.appendLine(s), tabsAt(ext, view, "watch", link, names, () => void savePdf(link, folder, main), log), relPath(names, join(folder, main)) ?? main),
+    relay(view, link, names, () => void savePdf(link, folder, main), (s) => log.appendLine(s), tabsAt(ext, view, "watch", link, names, () => void savePdf(link, folder, main), log), relPath(names, join(folder, main)) ?? main, { ...mains!, pick: (m) => void mainPicked(folder, m, main) }),
     // (Compare, as in the Wasm engine's preview: the version from git, typeset by a core of this host's own)
     compareHost(view, { root: ext.fsPath, folder, main, files: Object.keys(project.files), binaries: project.binaries, log: (s) => log.append(s.endsWith("\n") ? s : s + "\n") }),
     { dispose: () => link.close() },

@@ -14,7 +14,7 @@ import { createServer } from "node:net";
 import { join } from "node:path";
 import { tmpdir } from "node:os";
 import { caseInsensitive, DiskSync, readProject, readWalked, walkProject } from "../../apps/vscode/src/project.ts";
-import { findMain, relPath, texRoot, watchRoot } from "../../apps/vscode/src/changes.ts";
+import { findMain, mainChoice, relPath, texRoot, watchRoot } from "../../apps/vscode/src/changes.ts";
 import { skippedFor, skippedLine } from "../../common/src/entries.ts";
 import { readZip } from "../../common/src/zip.ts";
 
@@ -363,4 +363,27 @@ test("whether the folder's file system finds a name in another case: probed with
   } finally {
     done(f);
   }
+});
+
+test("several documents and no plain main file: the writer is asked, the paper inputting its sections offered first (a note, a scratch file and a ledger after it)", () => {
+  const files = {
+    "change_note.tex": "\\documentclass{article}\nA note to the co-authors.",
+    "figures_scratchpad.tex": "\\documentclass{standalone}\n\\begin{tikzpicture}\\end{tikzpicture}",
+    "grail.tex": "\\documentclass{acmart}\n\\input{related_work}\n\\input{evaluation.tex}\n% \\input{old_section3}\n\\include{appendix}",
+    "related_work.tex": "\\section{Related}",
+    "evaluation.tex": "\\section{Evaluation}",
+    "appendix.tex": "\\section{Appendix}",
+    "old_section3.tex": "\\section{Old}",
+    "TODO_LEDGER.tex": "\\documentclass{article}\n\\input{nosuchfile}",
+  };
+  // (none open: asked, the paper first)
+  assert.deepEqual(mainChoice(files), { all: ["grail.tex", "change_note.tex", "figures_scratchpad.tex", "TODO_LEDGER.tex"] });
+  // (a section open, no % !TEX root: still asked)
+  assert.equal(mainChoice(files, "evaluation.tex")?.main, undefined);
+  // (a document open is not taken for the main file for its \documentclass: still asked; a % !TEX root: that, plainly)
+  assert.deepEqual(mainChoice(files, "change_note.tex"), { all: ["grail.tex", "change_note.tex", "figures_scratchpad.tex", "TODO_LEDGER.tex"] });
+  assert.equal(mainChoice({ ...files, "evaluation.tex": "% !TEX root = grail.tex\n\\section{Evaluation}" }, "evaluation.tex")?.why, "root");
+  // (one document only: it, plainly; none: null)
+  assert.deepEqual(mainChoice({ "a.tex": "\\documentclass{article}", "b.tex": "\\section{B}" }), { main: "a.tex", why: "only", all: ["a.tex"] });
+  assert.equal(mainChoice({ "b.tex": "\\section{B}" }), null);
 });

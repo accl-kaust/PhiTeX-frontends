@@ -74,6 +74,11 @@
         "category": "PhiTeX"
       },
       {
+        "command": "phitex.chooseMain",
+        "title": "Choose main file…",
+        "category": "PhiTeX"
+      },
+      {
         "command": "phitex.showLog",
         "title": "View log",
         "category": "PhiTeX"
@@ -174,7 +179,7 @@
         "phitex.main": {
           "type": "string",
           "default": "",
-          "markdownDescription": "The project's main `.tex` file, relative to its folder. Empty: the open file if it has `\\documentclass`, else the folder's file that has it."
+          "markdownDescription": "The project's main `.tex` file, relative to its folder. Empty: a `% !TEX root` in the open file, else the folder's only file with `\\documentclass`; with several, the preview builds the likeliest and asks which over its pages (pick there, in the preview's ⚙ Settings, or with **PhiTeX: Choose main file…**), remembered for the folder."
         },
         "phitex.threads": {
           "type": "integer",

@@ -99,7 +99,7 @@ change one in either place and the other follows.
 | `phitex.engine` | `builtin` | Which engine typesets the preview: `builtin` (Wasm) or `phitex watch` (Native). |
 | `phitex.path` | `phitex` | The `phitex` command for the native engine: a name on the PATH or a full path. |
 | `phitex.texEngine` | `auto` | The Wasm engine's TeX: `auto` (a `% !TEX program` line, else the preamble), `pdflatex` or `xelatex`. |
-| `phitex.main` | (empty) | The project's main `.tex` file, relative to its folder. Empty: the open file if it has `\documentclass`, else the folder's file that has it. |
+| `phitex.main` | (empty) | The project's main `.tex` file, relative to its folder. Empty: a `% !TEX root` in the open file, else the folder's only file with `\documentclass`; with several, the preview builds the likeliest and asks which over its pages (pick there, in the preview's ⚙ Settings, or with **PhiTeX: Choose main file…**), remembered for the folder. |
 | `phitex.follow` | `cursor` | What the pages mark of where you are in the source: `cursor`, `selection` or `dblclick`. |
 | `phitex.graph` | `true` | Keep each document's engine state between sessions, so reopening it builds only what changed (the Wasm engine; `phitex watch` has `phitex config graph`). |
 | `phitex.threads` | `0` | The Wasm engine's threads. `0`: one per core of this machine, at most 4. |

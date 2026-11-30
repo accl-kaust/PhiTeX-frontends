@@ -37,7 +37,15 @@ export type Relayed = Omit<CoreTransport, "onEvent"> & { onEvent(cb: (e: CoreEve
  * is disposed"), which kept every later preview from hearing an event (no
  * build, no page: the opening sheet for ever).
  */
-export function relay(view: vscode.WebviewPanel, core: Relayed, folder: string, pdf: () => void, log?: (s: string) => void, openAt?: (k: number, top: number | null) => void, main?: string): vscode.Disposable {
+/** The main file built, the ones to pick from (the folder's with a \documentclass, the likeliest first), whether to ask (no choice made yet), and the host's take of a pick. */
+export interface Mains {
+  main: string;
+  names: string[];
+  ask: boolean;
+  pick?: (main: string) => void;
+}
+
+export function relay(view: vscode.WebviewPanel, core: Relayed, folder: string, pdf: () => void, log?: (s: string) => void, openAt?: (k: number, top: number | null) => void, main?: string, mains?: Mains): vscode.Disposable {
   const editorText = (path: string) => vscode.workspace.textDocuments.find((d) => d.uri.scheme === "file" && d.uri.fsPath === path)?.getText();
   const off = core.onEvent((e: CoreEvent) => void view.webview.postMessage({ t: "event", e } satisfies Down));
   // (a phitex.* setting changed anywhere (VS Code's Settings, settings.json): the preview's dialog and its
@@ -50,6 +58,9 @@ export function relay(view: vscode.WebviewPanel, core: Relayed, folder: string, 
       return;
     }
     if (m.t === "pdf") pdf();
+    // (the preview up: the main file and the ones to pick from, for its Main file (Settings, and the strip while asking))
+    if (m.t === "hello" && mains) return void view.webview.postMessage({ t: "mains", names: mains.names, main: mains.main, ask: mains.ask } satisfies Down);
+    if (m.t === "main") return mains?.pick?.(m.main);
     if (m.t === "openAt") return openAt?.(m.k, m.top);
     // (a compare's own document's, channel 2: compare.ts's)
     if (m.t !== "req" || m.ch) return;
