@@ -213,7 +213,7 @@ const panel = new Panel(
     outline: true,
     // (Blame: the folder's git history and the project's sources, read by the extension host
     // (blame.ts there); the pages' places from the session's glyphs (blamehost.ts))
-    blame: startAt ? undefined : vscodeBlame((op) => relay.request(op), { pageGlyphs: (k) => session.pageGlyphs(k), text: (f) => session.text(f) }),
+    blame: startAt ? undefined : vscodeBlame((op) => relay.request(op), { pageGlyphs: (k) => session.pageGlyphs(k) }),
     // (Changes: the folder's git history and its versions' files read by the extension host (relay.ts),
     // the diff typeset by a core of its own (compare.ts). A tab opened at a place has none: its preview has)
     changes: startAt ? undefined : changesHost,

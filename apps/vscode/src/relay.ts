@@ -8,10 +8,8 @@ import * as vscode from "vscode";
 import type { CoreEvent, CoreRes, CoreTransport } from "../../../common/src/viewer/session.ts";
 import type { Down, Up } from "./webview.ts";
 import { latexdiff } from "./compare.ts";
-import { blame, filesAt, log as gitLog, sources } from "./blame.ts";
+import { blame, fileText, filesAt, headOf, log as gitLog, sources } from "./blame.ts";
 import { availableParallelism } from "node:os";
-import { readFile, stat } from "node:fs/promises";
-import { isAbsolute, join } from "node:path";
 
 /** The webview's page: the panel's script from the extension's dist/, nothing else; `engine`: which one builds (its words). */
 export function viewHtml(view: vscode.Webview, ext: vscode.Uri, engine: "builtin" | "watch", at?: [number, number | null]): string {
@@ -75,7 +73,9 @@ export function relay(view: vscode.WebviewPanel, core: Relayed, folder: string, 
           : m.op.op === "vsc-set"
             ? await setSetting(String(m.op.key), m.op.value)
             : m.op.op === "vsc-source"
-              ? await source(folder, String(m.op.file))
+              ? await fileText(folder, String(m.op.file), editorText)
+            : m.op.op === "vsc-head"
+              ? { ok: true, json: { head: await headOf(folder) } }
             : m.op.op === "blame"
               ? await blame(folder, (m.op.files as string[] | undefined) ?? [], editorText, { ws: m.op.ws as string | undefined, moved: m.op.moved as string | undefined, skip: m.op.skip as string[] | undefined })
             : m.op.op === "vsc-sources"
@@ -88,20 +88,6 @@ export function relay(view: vscode.WebviewPanel, core: Relayed, folder: string, 
     void view.webview.postMessage({ t: "res", id: m.id, r } satisfies Down);
   });
   return { dispose: () => (off(), asks.dispose(), conf.dispose()) };
-}
-
-/** A project file's text (Copy for an AI assistant): its editor's, unsaved edits in, else the disk's; a file of the project only, at most 2 MB. */
-async function source(folder: string, file: string): Promise<CoreRes> {
-  if (isAbsolute(file) || file.split(/[\\/]/).includes("..")) return { ok: false, error: "not a project file" };
-  const path = join(folder, file);
-  const open = vscode.workspace.textDocuments.find((d) => d.uri.scheme === "file" && d.uri.fsPath === path);
-  if (open) return { ok: true, json: { text: open.getText() } };
-  try {
-    if ((await stat(path)).size > 2 << 20) return { ok: false, error: "too large" };
-    return { ok: true, json: { text: await readFile(path, "utf8") } };
-  } catch (e) {
-    return { ok: false, error: String(e) };
-  }
 }
 
 /** The settings the preview's Settings dialog shows and sets: VS Code's `phitex.*`. */

@@ -10,7 +10,7 @@ import { execFileSync } from "node:child_process";
 import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { blame, sources } from "../../apps/vscode/src/blame.ts";
+import { blame, fileText, headOf, sources } from "../../apps/vscode/src/blame.ts";
 import { vscodeBlame } from "../../apps/vscode/src/blamehost.ts";
 import { md5, overleafHistory, overleafHue } from "../../apps/overleaf/src/blame.ts";
 import { ProjectHistory } from "../../apps/overleaf/src/olhistory.ts";
@@ -84,11 +84,21 @@ test("VS Code: Blame asked before the pages' origins are made blames the main fi
   writeFileSync(join(dir, "notes", "paper", "main.tex"), "\\documentclass{article}\n\\begin{document}\n\\input{chap}\n\\end{document}\n");
   writeFileSync(join(dir, "notes", "paper", "chap.tex"), "A chapter.\n");
   assert.deepEqual(await sources(join(dir, "notes", "paper"), "main.tex"), ["main.tex", "chap.tex"]);
+  // (the Wasm engine's: its names from the workspace, the main file's inputs from its folder, as its core opens them)
+  assert.deepEqual(await sources(dir, "notes/paper/main.tex"), ["notes/paper/main.tex", "notes/paper/chap.tex"]);
   // (the extension host's answers, as relay.ts gives them; the session's glyphs none yet: phitex watch answers
   // "page 0's origins are not made yet" while its first build streams, the viewer's session gives no glyph)
   const request = async (op: any): Promise<CoreRes> =>
-    op.op === "blame" ? blame(dir, op.files ?? [], undefined, op) : op.op === "vsc-sources" ? { ok: true, json: { files: await sources(dir, "main.tex") } } : { ok: false, error: `no ${op.op} here` };
-  const b = new Blame(noPages(), vscodeBlame(request, { pageGlyphs: async () => [], text: () => undefined }));
+    op.op === "blame"
+      ? blame(dir, op.files ?? [], undefined, op)
+      : op.op === "vsc-sources"
+        ? { ok: true, json: { files: await sources(dir, "main.tex") } }
+        : op.op === "vsc-source"
+          ? fileText(dir, op.file)
+          : op.op === "vsc-head"
+            ? { ok: true, json: { head: await headOf(dir) } }
+            : { ok: false, error: `no ${op.op} here` };
+  const b = new Blame(noPages(), vscodeBlame(request, { pageGlyphs: async () => [] }));
   b.setLook({ detail: "line" });
   b.toggle(true);
   for (let i = 0; i < 400 && (b.summary().busy || !b.summary().lines); i++) await new Promise((r) => setTimeout(r, 10));
@@ -97,6 +107,22 @@ test("VS Code: Blame asked before the pages' origins are made blames the main fi
   assert.equal(s.error, "");
   // (the lines with words a reader reads: main.tex's one, sec.tex's two; draft.tex's none)
   assert.deepEqual(s.people.map((p) => [p.name, p.n]), [["Alice", 2], ["Bob", 1]]);
+  const until = async (ok: () => boolean) => {
+    for (let i = 0; i < 300 && !ok(); i++) await new Promise((r) => setTimeout(r, 10));
+  };
+  const who = () => b.summary().people.map((p) => [p.name, p.n]);
+  // (a line written after Blame is shown, the build done (refresh): the line not committed, the rest as they were.
+  // Before, the host's text was the webview session's, none in VS Code: the edit never reached Blame)
+  writeFileSync(join(dir, "sec.tex"), "A section by Alice.\nBob's line.\nCarol's new line.\n");
+  b.refresh();
+  await until(() => who().some(([n]) => n === "Not committed"));
+  assert.deepEqual(who(), [["Alice", 2], ["Bob", 1], ["Not committed", 1]]);
+  // (committed, Blame shown again (refreshHistory, as the popover does): the line its commit's author's.
+  // Before, the blame had no head to compare: the commit never reached Blame)
+  git(dir, "Carol", "commit", "-q", "-am", "Carol's line");
+  b.refreshHistory();
+  await until(() => who().some(([n]) => n === "Carol"));
+  assert.deepEqual(who(), [["Alice", 2], ["Bob", 1], ["Carol", 1]]);
   b.toggle(false);
 });
 

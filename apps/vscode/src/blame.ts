@@ -7,7 +7,7 @@
 // watch`'s (crates/cli/src/blame.rs), with either engine.
 
 import { spawn } from "node:child_process";
-import { readFile } from "node:fs/promises";
+import { readFile, stat } from "node:fs/promises";
 import { isAbsolute, join } from "node:path";
 import { parsePorcelain, sourceFiles, type BlameCommit, type BlameData, type BlameFile } from "../../../common/src/viewer/blame.ts";
 import type { Commit } from "../../../common/src/viewer/commits.ts";
@@ -81,7 +81,10 @@ export async function blame(folder: string, files: string[], open: (path: string
     out[file] = { text, lines: p.lines.map((k) => (k < 0 ? -1 : index(p.commits[k]))) };
   }
   const refs = await git(folder, ["for-each-ref", "--format=%(refname:short)%00%(refname)%00%(*committerdate:unix)%00%(committerdate:unix)", "refs/tags", "refs/heads"]);
+  // (the history's head it was worked out at: a commit since, every file blamed again (the viewer's recheck, head()))
+  const head = await headOf(folder);
   const data: BlameData = {
+    ...(head !== null ? { head } : {}),
     commits,
     files: out,
     refs: refs.ok
@@ -98,6 +101,30 @@ export async function blame(folder: string, files: string[], open: (path: string
   return { ok: true, json: data as never };
 }
 
+/** The folder's git HEAD (`vsc-head`): its commit, or null (no history, no commit yet). */
+export async function headOf(folder: string): Promise<string | null> {
+  const r = await git(folder, ["rev-parse", "--verify", "-q", "HEAD"]);
+  return r.ok && r.out.trim() ? r.out.trim() : null;
+}
+
+/**
+ * A project file's text as it is now (`vsc-source`: Blame's recheck, Copy for
+ * an AI assistant): its editor's (`open`, unsaved edits in), else the disk's;
+ * a file of the project only (`folder`'s, the engine's names), at most 2 MB.
+ */
+export async function fileText(folder: string, file: string, open: (path: string) => string | undefined = () => undefined): Promise<CoreRes> {
+  if (!file || isAbsolute(file) || file.split(/[\\/]/).includes("..")) return { ok: false, error: "not a project file" };
+  const path = join(folder, file);
+  const t = open(path);
+  if (t !== undefined) return { ok: true, json: { text: t } };
+  try {
+    if ((await stat(path)).size > 2 << 20) return { ok: false, error: "too large" };
+    return { ok: true, json: { text: await readFile(path, "utf8") } };
+  } catch (e) {
+    return { ok: false, error: String(e) };
+  }
+}
+
 /**
  * Blame's sources (`vsc-sources`): the main file `main` and what it inputs
  * (the viewer's sourceFiles), each as the editor has it (`open`) else the
@@ -110,7 +137,14 @@ export async function blame(folder: string, files: string[], open: (path: string
  */
 export async function sources(folder: string, main: string, open: (path: string) => string | undefined = () => undefined): Promise<string[]> {
   const { files } = await readProject(folder, /\.(tex|ltx|bib)$/i);
-  return main in files ? sourceFiles(main, Object.keys(files), (f) => open(join(folder, f)) ?? files[f]) : [];
+  if (!(main in files)) return [];
+  // (TeX runs in the main file's folder (latexmk -cd; the Wasm engine's core, the watch): its \input names are
+  // from there, the files named from `folder` as the engine names them. A main in notes/paper/ inputs
+  // sections/one, notes/paper/sections/one.tex here)
+  const k = main.lastIndexOf("/");
+  const dir = k < 0 ? "" : main.slice(0, k + 1);
+  const seen = Object.keys(files).filter((f) => f.startsWith(dir)).map((f) => f.slice(dir.length));
+  return sourceFiles(main.slice(dir.length), seen, (f) => open(join(folder, dir + f)) ?? files[dir + f]).map((f) => dir + f);
 }
 
 /**
