@@ -18,7 +18,9 @@ import { skippedLine } from "./common/entries.ts";
 import { changesButton } from "./diffui.ts";
 import { overleafHistory } from "./blame.ts";
 import { ProjectHistory } from "./olhistory.ts";
-import type { ChangesRunner } from "./common/viewer/changes.ts";
+import type { ChangesDiffLook, ChangesRunner, DiffMark, Pair } from "./common/viewer/changes.ts";
+import type { DiffChange } from "./common/viewer/diff.ts";
+import type { Glyph } from "./common/viewer/sync.ts";
 import { AGREE, TERMS, asIs } from "./terms.ts";
 import { callout, calloutStyle, type Callout } from "./callout.ts";
 import { h, html, rich } from "./dom.ts";
@@ -28,7 +30,7 @@ import { SUPPORT, unseen, type News } from "./news.ts";
 import { isNewFor, newsNow, onScreen, tipsNow } from "./onboarding.ts";
 import { Panel, type PanelPrefs, type Prefs, type SettingRow, type SettingsGroup, type ViewPrefs, type ViewState } from "./common/viewer/panel.ts";
 import { resetAll, usable } from "./settings.ts";
-import { answer, channel, follow, mirrorOut, remoteCore, tee, type Ask } from "./mirror.ts";
+import { answer, channel, follow, mirrorOut, remoteCalls, remoteCore, serveCalls, tee, type Ask } from "./mirror.ts";
 import { ENGINES, approximable, resolve, shimTexts, type Engine, type EngineChoice } from "./common/viewer/engines.ts";
 import { Calm } from "./common/viewer/sheetline.ts";
 import { StripPages } from "./common/strippages.ts";
@@ -610,10 +612,25 @@ class FrameTransport implements CoreTransport {
 
 const ZOOMS: [string, string][] = [["fit", "Fit width"], ["page", "Fit page"], ["0.75", "75%"], ["1", "100%"], ["1.5", "150%"], ["2", "200%"]];
 
-/** Changes' Diff (compare.ts's runner): the real one set once the session is up (the toolbar comes first). */
+/**
+ * The editor tab's session up: its project read and its main file opened.
+ * Changes' Diff and Blame asked before (the toolbar comes first; a detached
+ * tab's asks, from its start) wait for it, and are told why it never came.
+ */
+let upNow: () => void = () => {};
+let upFailed: (e: Error) => void = () => {};
+let isUp = false;
+const sessionUp = new Promise<void>((ok, no) => ((upNow = () => ((isUp = true), ok())), (upFailed = (e) => no(new Error(`the preview didn't start: ${e.message}`)))));
+sessionUp.catch(() => undefined);
+
+/** Changes' Diff (compare.ts's runner): the real one set once the session is up (the toolbar comes first): a diff asked before waits for it. */
 let diffImpl: ChangesRunner | undefined;
 const diffRunner: ChangesRunner = {
-  start: (p, look, hide, say, count) => (diffImpl ? diffImpl.start(p, look, hide, say, count) : Promise.reject(new Error("the preview is still starting"))),
+  start: async (p, look, hide, say, count) => {
+    if (!isUp) say("Waiting for the preview to start…");
+    await sessionUp;
+    return diffImpl!.start(p, look, hide, say, count);
+  },
   show: (on) => diffImpl?.show(on),
   goto: (k) => diffImpl?.goto(k),
   download: (w) => diffImpl?.download?.(w),
@@ -1677,6 +1694,16 @@ const MOCK_EDITOR = /^\/project\/mock(\/detache[dr])?\/?$/;
   /** The session the panel shows: the compare's while its diff is in view. */
   const shown = () => compare?.shown() ?? session;
   const ch = channel(project());
+  // (a detached tab: the editor tab's calls, Changes' Diff and Blame's texts and glyphs)
+  const call = remoteCalls(ch);
+  /** A detached tab's copy of the editor tab's texts, as Blame and the Diff's authors read them (pull). */
+  let told: { main: string | null; texts: Record<string, string> } | null = null;
+  let pulling: Promise<void> | null = null;
+  /** The editor tab's texts now (asked once for the calls of a moment: a blame's many files). */
+  const pull = () =>
+    (pulling ??= (call("texts") as Promise<typeof told>)
+      .then((t) => void (told = t))
+      .finally(() => setTimeout(() => (pulling = null), 500)));
   /** The project's history, read as asked and kept by project; its reads stopped when the project is left. */
   const history = new ProjectHistory(project, pageFetch, {
     get: async (k) => (await chrome.storage.local.get(k))[k],
@@ -1687,20 +1714,59 @@ const MOCK_EDITOR = /^\/project\/mock(\/detache[dr])?\/?$/;
   const noteVisit = () => void (history.latest ? visits.seen(project().replace(/.*\//, ""), history.latest) : undefined);
   const olHistory = overleafHistory({
     history,
-    // (the editor's own text and pages, whatever the panel shows (Diff's pages, Changes on): Blame marks those)
-    text: (file) => session?.text(file),
-    main: () => session?.main ?? null,
-    names: () => Object.keys(session?.texts() ?? {}),
-    glyphs: (k) => session?.pageGlyphs(k) ?? Promise.resolve([]),
+    // (the editor's own text and pages, whatever the panel shows (Diff's pages, Changes on): Blame marks those;
+    // a detached tab's: the editor tab's, pulled before each use below, its pages' glyphs asked of it)
+    text: (file) => (DETACHED ? told?.texts[file] : session?.text(file)),
+    main: () => (DETACHED ? (told?.main ?? null) : (session?.main ?? null)),
+    names: () => Object.keys((DETACHED ? told?.texts : session?.texts()) ?? {}),
+    glyphs: (k) => (DETACHED ? (call("glyphs", [k]) as Promise<Glyph[]>) : (session?.pageGlyphs(k) ?? Promise.resolve([]))),
     goto: (file, line) => (DETACHED ? ask({ t: "goto", file, line }) : window.postMessage({ src: "phitex-content", type: "goto", file, line }, location.origin)),
     own: document.querySelector<HTMLMetaElement>('meta[name="ol-user_id"]')?.content || undefined,
     lastVisit: () => visits.prev,
   });
   // (the mock's checks: blame worked out as a scenario asks, its truth beside it; never on overleaf.com)
   if (location.hostname === "localhost") (globalThis as Record<string, unknown>).__phitexHistory = olHistory;
+  /**
+   * Blame and Changes as the panel takes them. A detached tab has no session:
+   * the editor tab's texts pulled before Blame reads them and before the
+   * Diff's authors are worked out, and its Diff the editor tab's compare
+   * (remoteDiff); the editor tab's waits for its own session to be up.
+   */
+  const blameHost: typeof olHistory.blame = DETACHED
+    ? {
+        ...olHistory.blame,
+        sources: async () => (await pull(), olHistory.blame.sources!()),
+        text: async (f) => (await pull(), told?.texts[f]),
+        blame: async (names, opts) => {
+          try {
+            await pull();
+          } catch (e) {
+            return `Couldn't read the project: ${(e as Error).message}`;
+          }
+          return olHistory.blame.blame(names, opts);
+        },
+      }
+    : {
+        ...olHistory.blame,
+        sources: async () => (await sessionUp, olHistory.blame.sources!()),
+        blame: async (names, opts) => (await sessionUp.catch(() => undefined), olHistory.blame.blame(names, opts)),
+      };
+  const quiet = (p: Promise<unknown>) => void p.catch(() => undefined);
+  const remoteDiff: ChangesRunner = {
+    start: (p, look, hide, say, count) => call("diff.start", [p, look, hide], [say, count]) as Promise<DiffChange[]>,
+    show: (on) => quiet(call("diff.show", [on])),
+    goto: (k) => quiet(call("diff.goto", [k])),
+    restyle: (l, hide) => quiet(call("diff.restyle", [l, hide])),
+    stop: () => quiet(call("diff.stop")),
+    download: (w) => quiet(call("diff.download", [w])),
+    marks: (k) => (call("diff.marks", [k]) as Promise<DiffMark[]>).catch(() => []),
+    source: (n) => quiet(call("diff.source", [n])),
+  };
   const ask = (a: Ask) => ch.postMessage(a);
   /** The pages as strips over the core's transport (set once the transport is). */
   let pages: StripPages | undefined;
+  /** Changes' Diff's pages, the marked-up document's strips (set once a compare's session connects). */
+  let diffPages: StripPages | undefined;
   /** The packs kept in this browser, emptied by the service worker (asked first): its error, if any. */
   const clearCache = async (): Promise<string | void> => {
     if (!confirm("Clear the LaTeX packages ⚡ Instant keeps in this browser? They are fetched again when a document needs them.")) return;
@@ -1831,10 +1897,11 @@ const MOCK_EDITOR = /^\/project\/mock(\/detache[dr])?\/?$/;
     fileUrl: (p) => chrome.runtime.getURL(p),
     // (Changes and Blame: the project's history, exact to the character (olhistory.ts, blame.ts here),
     // the pages' places from the session's glyphs; the diff compare.ts's, its button Overleaf's toolbar's)
-    blame: olHistory.blame,
+    blame: blameHost,
     changes: {
       ...olHistory.changes,
-      diff: diffRunner,
+      diff: DETACHED ? remoteDiff : diffRunner,
+      ...(DETACHED ? { attribute: async (...a: Parameters<NonNullable<typeof olHistory.changes.attribute>>) => (await pull(), olHistory.changes.attribute!(...a)) } : {}),
       log: async (skip: number, limit: number) => {
         const r = await olHistory.changes.log(skip, limit);
         if (!skip) noteVisit();
@@ -1939,7 +2006,7 @@ const MOCK_EDITOR = /^\/project\/mock(\/detache[dr])?\/?$/;
    * project's figures, format and packs already there), in the session's
    * remote mode as the editor's is.
    */
-  function compareWith(host: OverleafHost, core: FrameTransport, opts: ConstructorParameters<typeof PreviewSession>[3]): Compare<Version> {
+  function compareWith(host: OverleafHost, core: FrameTransport, opts: ConstructorParameters<typeof PreviewSession>[3], stripPanel: ConstructorParameters<typeof StripPages>[1]): Compare<Version> {
     return new Compare<Version>({
       session: () => session,
       core,
@@ -1950,10 +2017,12 @@ const MOCK_EDITOR = /^\/project\/mock(\/detache[dr])?\/?$/;
       },
       async connect() {
         const t = core.docOf("diff");
-        // (the diff's pages as strips too, composed here)
-        return new StripPages(t, panel, panel.stripsChip());
+        // (the diff's pages as strips too, composed here; drawn small with the panel off screen, as the
+        // editor's are (a detached tab draws its own from them))
+        return (diffPages = new StripPages(t, stripPanel, panel.stripsChip()));
       },
-      sink: (on) => gate(tee(panel, mirrorOut(ch), () => mirrored), on, ["goto"]),
+      // (told to a detached tab as the diff's: its pages drawn there from the marked-up document's strips)
+      sink: (on) => gate(tee(panel, mirrorOut(ch, "diff"), () => mirrored), on, ["goto"]),
       goto: (file, from, to) => window.postMessage({ src: "phitex-content", type: "gotoRange", file, from, to, focus: false }, location.origin),
       save(bytes, type, name) {
         const url = URL.createObjectURL(new Blob([bytes], { type }));
@@ -2003,8 +2072,10 @@ const MOCK_EDITOR = /^\/project\/mock(\/detache[dr])?\/?$/;
     boot.whose = "the editor tab";
     bootShown();
     ch.addEventListener("message", (e: MessageEvent<BootTold>) => void (e.data?.t === "boot" && bootHeard(e.data)));
-    // (its pages drawn here, at this tab's zoom, from the editor tab's core's strips)
+    // (its pages drawn here, at this tab's zoom, from the editor tab's core's strips; while Changes'
+    // Diff shows, the marked-up document's, from that document's strips, the pages told so)
     const own = new StripPages(remoteCore(ch), panel, panel.stripsChip());
+    const diffOwn = new StripPages(remoteCore(ch, "diff"), panel, panel.stripsChip());
     pages = own;
     (globalThis as any).__phitexPages = own; // (tests, devtools)
     // (Overleaf's ← here: the place on these pages found in the source by the editor tab's session, as a double-click here is)
@@ -2013,10 +2084,29 @@ const MOCK_EDITOR = /^\/project\/mock(\/detache[dr])?\/?$/;
       const p = panel.spot();
       if (p) ask({ t: "sync", k: p.k, x: p.x, y: p.y });
     });
-    return follow(ch, panel, (k) => own.request({ op: "png", page: k }));
+    return follow(ch, panel, (k, doc) => {
+      // (Find in the pages shown: the diff's while it is)
+      pages = doc === "diff" ? diffOwn : own;
+      return pages.request({ op: "png", page: k });
+    });
   }
   // (the start, told to a detached tab as it goes: its status and debug info are this one's)
   bootOut = (b) => ch.postMessage(b);
+  // (a detached tab's Changes: its Diff this tab's compare, its pages told it as they are typeset
+  // (the compare's sink, mirrorOut's "diff"); Blame's texts and glyphs this tab's session's.
+  // Taken from now, answered once the session is up)
+  serveCalls(ch, {
+    "diff.start": ([p, look, hide], back) => diffRunner.start(p as Pair, look as ChangesDiffLook, hide as boolean, (...x) => back(0, ...x), (c) => back(1, c)),
+    "diff.show": ([on]) => diffRunner.show(on as boolean),
+    "diff.goto": ([k]) => diffRunner.goto(k as number),
+    "diff.restyle": ([l, hide]) => diffRunner.restyle(l as ChangesDiffLook, hide as boolean),
+    "diff.stop": () => diffRunner.stop(),
+    "diff.download": ([w]) => diffRunner.download?.(w as "pdf" | "tex"),
+    "diff.marks": ([k]) => diffRunner.marks?.(k as number) ?? [],
+    "diff.source": ([n]) => diffRunner.source?.(n as number),
+    texts: async () => (await sessionUp, { main: session.main ?? null, texts: session.texts() }),
+    glyphs: async ([k]) => (await sessionUp, session.pageGlyphs(k as number)),
+  });
   // (the detached tab's asks; what the session tells the panel goes there too)
   ch.addEventListener("message", (e: MessageEvent<Ask>) => {
     const a = e.data;
@@ -2026,14 +2116,21 @@ const MOCK_EDITOR = /^\/project\/mock(\/detache[dr])?\/?$/;
       ch.postMessage(bootTold());
       // (the hook's: Overleaf's → beside the editor goes to the detached tab's ⚡ pages, not its hidden PDF)
       document.body.classList.add("phitex-mirrored");
-      void session?.resync();
+      // (a diff this tab's Changes showed ends: the detached tab's Changes starts with none, its pages the current version's)
+      if (compare?.tex() != null) panel.changes?.stopComparing();
+      void shown()?.resync();
     }
-    if (a.t === "bye") (mirrored = false), document.body.classList.remove("phitex-mirrored");
-    if (a.t === "need") void session?.fetch(a.k);
-    if (a.t === "page") void session?.setPage(a.k);
-    if (a.t === "sync") void session?.toSource(a.k, a.x, a.y);
+    if (a.t === "bye") {
+      (mirrored = false), document.body.classList.remove("phitex-mirrored");
+      // (the detached tab's diff gone with it: this tab's pages the current version's, its Changes with no diff)
+      compare?.stop();
+    }
+    // (the pages the detached tab shows: the diff's while Changes' Diff shows it)
+    if (a.t === "need") void shown()?.fetch(a.k);
+    if (a.t === "page") void shown()?.setPage(a.k);
+    if (a.t === "sync") void shown()?.toSource(a.k, a.x, a.y);
     if (a.t === "goto") window.postMessage({ src: "phitex-content", type: "goto", file: a.file, line: a.line, col: a.col }, location.origin);
-    if (a.t === "core") void answer(ch, a, pages);
+    if (a.t === "core") void answer(ch, a, a.doc === "diff" ? diffPages : pages);
   });
   // (when the page highlights the editor's place: "cursor" as it moves,
   // "select" what is selected, "dblclick" only on a double-click; the popup's)
@@ -2156,15 +2253,12 @@ const MOCK_EDITOR = /^\/project\/mock(\/detache[dr])?\/?$/;
     window.addEventListener("message", (e) => e.data?.src === "phitex-dev" && e.data.type === "release-build" && (held?.forEach((f) => f()), (held = null)));
     transport.request = ((op: { op: string }) => (op.op === "open" && held ? new Promise((ok) => held!.push(() => ok(request(op as never)))) : request(op as never))) as typeof transport.request;
   }
-  pages = new StripPages(
-    transport,
-    {
-      pixelsPerPoint: () => (offScreen() ? 0.25 : panel.pixelsPerPoint()),
-      pageView: (k) => (offScreen() ? null : panel.pageView(k)),
-      painted: (ms) => panel.painted(ms),
-    },
-    panel.stripsChip(),
-  );
+  const stripPanel = {
+    pixelsPerPoint: () => (offScreen() ? 0.25 : panel.pixelsPerPoint()),
+    pageView: (k: number) => (offScreen() ? null : panel.pageView(k)),
+    painted: (ms: number) => panel.painted(ms),
+  };
+  pages = new StripPages(transport, stripPanel, panel.stripsChip());
   // (Shelf's release, release.ts: an extension older than it needs asks for
   // an update, and its notice shows; both once per page, and it keeps working)
   let releaseShown = false;
@@ -2212,7 +2306,7 @@ const MOCK_EDITOR = /^\/project\/mock(\/detache[dr])?\/?$/;
   });
   try {
     devMark("connect");
-    if (contextGone()) return;
+    if (contextGone()) return upFailed(new Error(GONE));
     reading(panel, { h: "Starting the engine…" });
     await transport.connect((step) => reading(panel, { h: "Starting the engine…", detail: step }));
     devMark("connected");
@@ -2278,7 +2372,7 @@ const MOCK_EDITOR = /^\/project\/mock(\/detache[dr])?\/?$/;
       void (session as unknown as { core: CoreTransport }).core.request({ op: "status" });
     });
     // (a compare's session: the marked-up document opened as a project of its own)
-    compare = compareWith(host, transport, opts);
+    compare = compareWith(host, transport, opts, stripPanel);
     if (location.hostname === "localhost") (globalThis as Record<string, unknown>).__phitexCompare = compare;
     // (Changes' versions are the history's, `v42`: version 42's files)
     diffImpl = compare.runner((id) => ({ v: Number(id.replace(/^v/, "").replace(/~.*/, "")), title: id, at: 0, who: [], label: false }));
@@ -2346,6 +2440,8 @@ const MOCK_EDITOR = /^\/project\/mock(\/detache[dr])?\/?$/;
     // (the editor's open file announced again: its text, unsaved edits and all, wins over the ZIP's)
     host.ready();
     devMark("started");
+    // (Changes' Diff and Blame asked meanwhile, here and in a detached tab: done now)
+    upNow();
     ch.postMessage({ t: "up" });
     // (closed docs: fetched again and diffed in, so collaborators' edits to
     // them arrive as edits; the open one is live through the editor)
@@ -2359,7 +2455,9 @@ const MOCK_EDITOR = /^\/project\/mock(\/detache[dr])?\/?$/;
     }, FOLLOW_MS);
   } catch (e) {
     // (the step it stopped at, and why: the card, the status, the title, Copy debug info)
-    panel.error(bootFailed(e));
+    const why = bootFailed(e);
+    panel.error(why);
+    upFailed(new Error(why));
   }
   }
 

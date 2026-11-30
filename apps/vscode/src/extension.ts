@@ -281,9 +281,11 @@ function crashed(why: string, log: vscode.OutputChannel): void {
  * at the link's target, on the same core (a relay of its own: the core serves both, as the
  * watch does two browser tabs). It closes with the preview it came from (whose core it uses:
  * that one's closing stops it); its own links open more. Not restored after a restart: its
- * view type has no serializer.
+ * view type has no serializer. `main`: the preview's main file (Blame's sources). `asks`: the webview's other asks of this host, as the
+ * preview's are answered (compareHost: Changes' Diff, View log, a diff saved): the tab
+ * offers all the preview does.
  */
-function tabsAt(ext: vscode.Uri, from: vscode.WebviewPanel, engine: "builtin" | "watch", core: Relayed, folder: string, pdf: () => void, log: vscode.OutputChannel): (k: number, top: number | null) => void {
+function tabsAt(ext: vscode.Uri, from: vscode.WebviewPanel, engine: "builtin" | "watch", core: Relayed, folder: string, pdf: () => void, log: vscode.OutputChannel, main: string, asks: (view: vscode.WebviewPanel) => vscode.Disposable): (k: number, top: number | null) => void {
   const open = (k: number, top: number | null): void => {
     const v = vscode.window.createWebviewPanel("phitex.previewAt", `⚡ PhiTeX · page ${k + 1}`, { viewColumn: from.viewColumn ?? vscode.ViewColumn.Beside, preserveFocus: false }, {
       enableScripts: true,
@@ -291,9 +293,11 @@ function tabsAt(ext: vscode.Uri, from: vscode.WebviewPanel, engine: "builtin" | 
       localResourceRoots: [vscode.Uri.joinPath(ext, "dist"), vscode.Uri.joinPath(ext, "fonts")],
     });
     v.webview.html = viewHtml(v.webview, ext, engine, [k, top]);
-    const r = relay(v, core, folder, pdf, (s) => log.appendLine(s), tabsAt(ext, v, engine, core, folder, pdf, log));
+    // (its main file as the preview's, for Blame's sources; the preview asks which it is, not the tab)
+    const r = relay(v, core, folder, pdf, (s) => log.appendLine(s), tabsAt(ext, v, engine, core, folder, pdf, log, main, asks), main);
+    const a = asks(v);
     const gone = from.onDidDispose(() => v.dispose());
-    v.onDidDispose(() => (r.dispose(), gone.dispose()));
+    v.onDidDispose(() => (r.dispose(), a.dispose(), gone.dispose()));
   };
   return open;
 }
@@ -407,12 +411,13 @@ async function preview(ctx: vscode.ExtensionContext, root: string, log: vscode.O
     request: async (op) => ((op as { op?: string }).op === "cold" && (await rescan()), session.request(op as never)),
     onEvent: (cb) => session.onEvent(cb),
   };
+  // (Compare, View log, Clear cache: what the webview asks of this host, the preview's and each tab its links open)
+  // (its core started from the editor's persisted graph, the editor's own job: the diff's first build an edit of the editor's)
+  const asks = (v: vscode.WebviewPanel) => compareHost(v, { root, folder, main, files: Object.keys(project.files), binaries: project.binaries, graphs: graphKv && kvGraphs(graphKv, () => folder, GRAPH_CAP, graphOn), log: (s) => log.append(s.endsWith("\n") ? s : s + "\n") });
   const subs: vscode.Disposable[] = [
     disk,
-    relay(view, fresh, folder, () => void savePdf(session, folder, main), (s) => log.appendLine(s), tabsAt(ctx.extensionUri, view, "builtin", fresh, folder, () => void savePdf(session, folder, main), log), main, { ...mains!, pick: (m) => void mainPicked(folder, m, main) }),
-    // (Compare, View log, Clear cache: what the webview asks of this host)
-    // (its core started from the editor's persisted graph, the editor's own job: the diff's first build an edit of the editor's)
-    compareHost(view, { root, folder, main, files: Object.keys(project.files), binaries: project.binaries, graphs: graphKv && kvGraphs(graphKv, () => folder, GRAPH_CAP, graphOn), log: (s) => log.append(s.endsWith("\n") ? s : s + "\n") }),
+    relay(view, fresh, folder, () => void savePdf(session, folder, main), (s) => log.appendLine(s), tabsAt(ctx.extensionUri, view, "builtin", fresh, folder, () => void savePdf(session, folder, main), log, main, asks), main, { ...mains!, pick: (m) => void mainPicked(folder, m, main) }),
+    asks(view),
   ];
   current = { folder, view, save: () => void savePdf(session, folder, main), rescan };
   view.onDidDispose(() => {
@@ -881,12 +886,14 @@ async function startWatch(ext: vscode.Uri, folder: string, ed: vscode.TextEditor
   // (the project's texts and figures, for Compare's own core: the Wasm engine's preview reads them as it opens)
   const project = await loadProject(folder);
   const names = watchRoot(folder, main, existsSync(join(folder, "phitex.toml")));
+  const named = relPath(names, join(folder, main)) ?? main;
+  // (Compare, as in the Wasm engine's preview: the version from git, typeset by a core of this host's own; the preview's and each tab its links open)
+  const asks = (v: vscode.WebviewPanel) => compareHost(v, { root: ext.fsPath, folder, main, files: Object.keys(project.files), binaries: project.binaries, log: (s) => log.append(s.endsWith("\n") ? s : s + "\n") });
   subs.push(
     // (the watch's names are from where it runs: the main file's folder, as latexmk -cd; changes.ts's watchRoot;
     // the main file named from there too, for Blame's sources)
-    relay(view, link, names, () => void savePdf(link, folder, main), (s) => log.appendLine(s), tabsAt(ext, view, "watch", link, names, () => void savePdf(link, folder, main), log), relPath(names, join(folder, main)) ?? main, { ...mains!, pick: (m) => void mainPicked(folder, m, main) }),
-    // (Compare, as in the Wasm engine's preview: the version from git, typeset by a core of this host's own)
-    compareHost(view, { root: ext.fsPath, folder, main, files: Object.keys(project.files), binaries: project.binaries, log: (s) => log.append(s.endsWith("\n") ? s : s + "\n") }),
+    relay(view, link, names, () => void savePdf(link, folder, main), (s) => log.appendLine(s), tabsAt(ext, view, "watch", link, names, () => void savePdf(link, folder, main), log, named, asks), named, { ...mains!, pick: (m) => void mainPicked(folder, m, main) }),
+    asks(view),
     { dispose: () => link.close() },
   );
   subs.push(

@@ -1,0 +1,209 @@
+{
+ "project": "test/scenarios/changes",
+ "history": "test/scenarios/changes.history.json",
+ "pid": "64aa00000000000000000001",
+ "name": "changes-detached",
+ "strict": true,
+ "storage": {
+  "tipsSeen": [
+   "compare",
+   "blame",
+   "timing",
+   "clean",
+   "dark",
+   "changes"
+  ],
+  "panel": {},
+  "visits": {}
+ },
+ "//": "Changes (Diff and Blame) in Overleaf's \"Open PDF in separate tab\" view, as in the editor's own PDF pane (the user: \"I click separate tab view layout then git blame says preview still starting\"). The detached tab has no session: its Diff is the editor tab's compare, its pages the marked-up document's, drawn there from that document's strips; Blame reads the editor tab's texts and its pages' glyphs. A diff the editor tab showed ends when the PDF is detached (the detached tab's Changes starts with none); the detached tab reloaded, it compares again. Each: the diff counted, its deleted text on the detached tab's own pages, Prev change at the right page there, Blame's people and colours on those pages.",
+ "steps": [
+  {
+   "eval": "(() => { document.body.dataset.theme = 'light'; return true; })()",
+   "page": true
+  },
+  {
+   "what": "(an edit not saved to the history, near the end: the diff's last change)",
+   "replace": "Claim byte reader reader reader identical graph author.",
+   "with": "Detachedzz typed here."
+  },
+  {
+   "check": "globalThis.__phitexSession.text('main.tex').includes('Detachedzz typed here.') && !globalThis.__phitexSession.text('main.tex').includes('reader reader reader')",
+   "what": "the edit in the editor's session",
+   "ms": 30000
+  },
+  {
+   "idle": 1500
+  },
+  {
+   "what": "editor tab: a diff on its pages first",
+   "compare": 4,
+   "ms": 120000
+  },
+  {
+   "check": "globalThis.__phitexCompare.showing",
+   "is": "diff",
+   "what": "editor tab: the diff shown",
+   "ms": 5000
+  },
+  {
+   "tab": "detached"
+  },
+  {
+   "what": "detached tab: its pages drawn",
+   "check": "!!document.querySelector('phitex-preview')?.shadowRoot?.querySelector('.slot svg.page, .slot canvas')",
+   "ms": 60000
+  },
+  {
+   "what": "detached tab: one ± Changes button in its toolbar",
+   "check": "!!document.getElementById('phitex-changes')",
+   "page": true
+  },
+  {
+   "what": "detached: the editor tab's diff ended as the PDF was detached: the current version's pages here (the edit in, version 4's removed sentence not)",
+   "check": "(async () => { const P = document.querySelector('phitex-preview').shadowRoot; for (const s of P.querySelectorAll('.slot')) { s.scrollIntoView(); await new Promise((r) => setTimeout(r, 300)); } const t = [...P.querySelectorAll('.slot .phx-text text')].map((x) => x.textContent).join(' '); return [/Detachedzz/.test(t), /Author paragraph byte keystroke change change/.test(t)]; })()",
+   "is": [
+    true,
+    false
+   ],
+   "ms": 30000
+  },
+  {
+   "what": "detached: Changes' Diff from version 4, run by the editor tab, counted here",
+   "compare": 4,
+   "ms": 120000
+  },
+  {
+   "what": "detached: the diff's own pages here: the sentence removed since version 4 struck on them, the edit marked",
+   "check": "(async () => { const P = document.querySelector('phitex-preview').shadowRoot; for (const s of P.querySelectorAll('.slot')) { s.scrollIntoView(); await new Promise((r) => setTimeout(r, 300)); } const t = [...P.querySelectorAll('.slot .phx-text text')].map((x) => x.textContent).join(' '); return /Author paragraph byte keystroke change change/.test(t) && /Detachedzz/.test(t); })()",
+   "ms": 60000
+  },
+  {
+   "shot": "detached-diff"
+  },
+  {
+   "eval": "(() => { const P = document.querySelector('phitex-preview').shadowRoot; [...P.querySelectorAll('.slot')].at(-1).scrollIntoView(); return P.querySelectorAll('.slot').length; })()"
+  },
+  {
+   "eval": "(() => { const C = document.querySelector('phitex-preview').shadowRoot.querySelector('#chg').shadowRoot; if (C.querySelector('.chg-pop').hidden) document.getElementById('phitex-changes').click(); return !C.querySelector('.chg-pop').hidden; })()"
+  },
+  {
+   "click": "#chg-next",
+   "ms": 2500
+  },
+  {
+   "what": "detached: Next change from the end, the first: the pages here moved to it (its text in view), the first page",
+   "check": "(() => { const P = document.querySelector('phitex-preview').shadowRoot, C = P.querySelector('#chg').shadowRoot; const cur = C.querySelector('.citem.cur'); if (!cur) return 'no change marked'; const words = cur.textContent.split(/[^A-Za-z]+/).filter((w) => w.length > 1).slice(1, 14); const seen = [...P.querySelectorAll('.slot')].filter((s) => { const r = s.getBoundingClientRect(); return r.bottom > 40 && r.top < innerHeight; }); const t = seen.flatMap((s) => [...s.querySelectorAll('.phx-text text')].map((x) => x.textContent)).join(' ').split(/[^A-Za-z]+/).join(' '); for (let k = 0; k + 3 <= words.length; k++) if (t.includes(words.slice(k, k + 3).join(' '))) return seen.some((s) => s.dataset.k === '0') || seen.map((s) => +s.dataset.k); return [words.join(' '), seen.map((s) => +s.dataset.k)]; })()",
+   "ms": 10000
+  },
+  {
+   "click": "#chg-prev",
+   "ms": 2500
+  },
+  {
+   "click": "#chg-prev",
+   "ms": 2500
+  },
+  {
+   "what": "detached: Prev change twice, the last one: the pages here moved to it (its text in view), past the first page",
+   "check": "(() => { const P = document.querySelector('phitex-preview').shadowRoot, C = P.querySelector('#chg').shadowRoot; const cur = C.querySelector('.citem.cur'); if (!cur) return 'no change marked'; const words = cur.textContent.split(/[^A-Za-z]+/).filter((w) => w.length > 1).slice(1, 14); const seen = [...P.querySelectorAll('.slot')].filter((s) => { const r = s.getBoundingClientRect(); return r.bottom > 40 && r.top < innerHeight; }); const t = seen.flatMap((s) => [...s.querySelectorAll('.phx-text text')].map((x) => x.textContent)).join(' ').split(/[^A-Za-z]+/).join(' '); for (let k = 0; k + 3 <= words.length; k++) if (t.includes(words.slice(k, k + 3).join(' '))) return seen.every((s) => +s.dataset.k > 0) || seen.map((s) => +s.dataset.k); return [words.join(' '), seen.map((s) => +s.dataset.k)]; })()",
+   "ms": 10000
+  },
+  {
+   "what": "(a first right-click there: the page's marks asked of the editor tab's diff (a page's marks are asked at its first right-click, as in the editor tab with this look))",
+   "pointer": "",
+   "at": "(() => { const P = document.querySelector('phitex-preview').shadowRoot; for (const x of P.querySelectorAll('.slot .phx-text text')) { const k = x.textContent.indexOf('Author paragraph'); if (k < 0 || !x.firstChild) continue; x.scrollIntoView({ block: 'center' }); const r = document.createRange(); r.setStart(x.firstChild, k); r.setEnd(x.firstChild, k + 6); const b = r.getBoundingClientRect(); if (b.width) return [b.left + b.width / 2, b.top + b.height / 2]; } return null; })()",
+   "ms": 1500,
+   "press": true,
+   "right": true
+  },
+  {
+   "key": "Escape",
+   "code": "Escape",
+   "vk": 27
+  },
+  {
+   "what": "detached: a right-click on version 4's struck sentence gives the change's menu (the marks from the editor tab's diff)",
+   "pointer": "",
+   "at": "(() => { const P = document.querySelector('phitex-preview').shadowRoot; for (const x of P.querySelectorAll('.slot .phx-text text')) { const k = x.textContent.indexOf('Author paragraph'); if (k < 0 || !x.firstChild) continue; x.scrollIntoView({ block: 'center' }); const r = document.createRange(); r.setStart(x.firstChild, k); r.setEnd(x.firstChild, k + 6); const b = r.getBoundingClientRect(); if (b.width) return [b.left + b.width / 2, b.top + b.height / 2]; } return null; })()",
+   "press": true,
+   "right": true,
+   "ms": 900
+  },
+  {
+   "check": "(() => { const P = document.querySelector('phitex-preview').shadowRoot; return [...P.querySelectorAll('.phx-ctx button')].map((b) => b.textContent).filter((t) => /Show in the list|Go to source/.test(t)); })()",
+   "what": "detached: the change's menu",
+   "is": [
+    "Show in the list",
+    "Go to source"
+   ],
+   "ms": 5000
+  },
+  {
+   "key": "Escape",
+   "code": "Escape",
+   "vk": 27
+  },
+  {
+   "eval": "(() => { const C = document.querySelector('phitex-preview').shadowRoot.querySelector('#chg').shadowRoot; if (C.querySelector('.chg-pop').hidden) document.getElementById('phitex-changes').click(); return !C.querySelector('.chg-pop').hidden; })()"
+  },
+  {
+   "click": "[data-m=blame]"
+  },
+  {
+   "eval": "(() => { const b = document.querySelector('phitex-preview').shadowRoot.querySelector('#chg').shadowRoot.querySelector('#chg-blame-go'); b?.click(); return true; })()"
+  },
+  {
+   "check": "(() => { const P = document.querySelector('phitex-preview').shadowRoot, C = P.querySelector('#chg').shadowRoot; return [...C.querySelectorAll('.prow .nm > span:first-child')].map((e) => e.textContent).sort(); })()",
+   "what": "detached: Blame, who wrote this version: the three people and the edit not saved",
+   "is": [
+    "Ali Rahman",
+    "Lina Chen",
+    "Mary Okafor",
+    "Not saved yet"
+   ],
+   "ms": 120000
+  },
+  {
+   "check": "(() => { const P = document.querySelector('phitex-preview').shadowRoot; return P.querySelectorAll('.slot svg.bl-paint rect').length > 20 && P.querySelectorAll('.slot svg.bl-paint rect[fill^=\"url(#blh-\"]').length >= 1; })()",
+   "what": "detached: every line of its pages coloured, the unsaved text hatched",
+   "ms": 30000
+  },
+  {
+   "check": "(() => { const P = document.querySelector('phitex-preview').shadowRoot, C = P.querySelector('#chg').shadowRoot; return !/still starting|Couldn't/.test(C.querySelector('.chg-pop').innerText); })()",
+   "what": "detached: no error in Changes"
+  },
+  {
+   "shot": "detached-blame"
+  },
+  {
+   "click": "#chg-blame-off"
+  },
+  {
+   "what": "detached tab reloaded",
+   "eval": "(location.reload(), 1)",
+   "page": true
+  },
+  {
+   "wait": 1500
+  },
+  {
+   "what": "detached tab, reloaded: its pages drawn",
+   "check": "!!document.querySelector('phitex-preview')?.shadowRoot?.querySelector('.slot svg.page, .slot canvas')",
+   "ms": 60000
+  },
+  {
+   "what": "detached, reloaded: Changes' Diff again",
+   "compare": 4,
+   "ms": 120000
+  },
+  {
+   "what": "detached, reloaded: the diff's pages",
+   "check": "(async () => { const P = document.querySelector('phitex-preview').shadowRoot; for (const s of P.querySelectorAll('.slot')) { s.scrollIntoView(); await new Promise((r) => setTimeout(r, 300)); } const t = [...P.querySelectorAll('.slot .phx-text text')].map((x) => x.textContent).join(' '); return /Author paragraph byte keystroke change change/.test(t); })()",
+   "ms": 60000
+  },
+  {
+   "tab": "main"
+  }
+ ]
+}

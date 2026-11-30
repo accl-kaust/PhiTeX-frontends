@@ -128,8 +128,9 @@ const relay = new Relay();
  * up; the last visit kept in the webview's state.
  */
 let compare: Compare<string> | undefined;
+// (`compare` is made below, in this script's first run, before any click can reach the panel)
 const diffRunner: ChangesRunner = {
-  start: (p, look, hide, say, count) => (compare ? compare.runner((id) => id).start(p, look, hide, say, count) : Promise.reject(new Error("the preview is still starting"))),
+  start: (p, look, hide, say, count) => compare!.runner((id) => id).start(p, look, hide, say, count),
   show: (on) => compare?.show(on),
   goto: (k) => compare?.goto(k),
   restyle: (l, hide) => compare?.restyle(l, hide),
@@ -212,11 +213,13 @@ const panel = new Panel(
     host: "vscode",
     outline: true,
     // (Blame: the folder's git history and the project's sources, read by the extension host
-    // (blame.ts there); the pages' places from the session's glyphs (blamehost.ts))
-    blame: startAt ? undefined : vscodeBlame((op) => relay.request(op), { pageGlyphs: (k) => session.pageGlyphs(k) }),
+    // (blame.ts there); the pages' places from the session's glyphs (blamehost.ts): this tab's,
+    // a tab opened at a place too, its session on the same core)
+    blame: vscodeBlame((op) => relay.request(op), { pageGlyphs: (k) => session.pageGlyphs(k) }),
     // (Changes: the folder's git history and its versions' files read by the extension host (relay.ts),
-    // the diff typeset by a core of its own (compare.ts). A tab opened at a place has none: its preview has)
-    changes: startAt ? undefined : changesHost,
+    // the diff typeset by a core of its own (compare.ts); a tab opened at a place as its preview,
+    // the extension host answering its asks as the preview's (extension.ts's tabsAt))
+    changes: changesHost,
     header: true,
     words: {
       badge: watch ? "native" : "wasm",
