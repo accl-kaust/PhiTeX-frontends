@@ -2,7 +2,7 @@
 // common/src/viewer/panel.ts, on the session, session.ts), its pages strips
 // (common/src/strippages.ts: the core draws them, this page composes them),
 // as in Overleaf's tab. Its core is the extension host's (extension.ts's
-// `relay`: the builtin engine's CoreSession, or `phitex watch`'s), each
+// `relay`: the Wasm engine's CoreSession, or `phitex watch`'s), each
 // request and event relayed by postMessage, a strip's pixels as bytes.
 //
 // (Not the watch's own page in an iframe: VS Code shows a frame nested in
@@ -227,8 +227,8 @@ const panel = new Panel(
     changes: startAt ? undefined : changesHost,
     header: true,
     words: {
-      badge: watch ? "watch" : "builtin",
-      badgeTitle: watch ? "phitex watch: the native engine, the document built as you type" : "The builtin engine: PhiTeX in WebAssembly inside VS Code, the document built as you type",
+      badge: watch ? "native" : "wasm",
+      badgeTitle: watch ? "The native engine (phitex watch): the document built as you type" : "The Wasm engine: PhiTeX in WebAssembly inside VS Code, the document built as you type",
       byline: "⚡ PhiTeX",
       about: html`<b>⚡ PhiTeX</b>: the document built ${watch ? html`by <code>phitex watch</code>` : "inside VS Code"} as you type, its pages here. Nothing leaves this machine.
         <div class="about-foot">Free software (AGPL-3.0-only, <a id="license" target="_blank" rel="noopener">full license</a>),
@@ -240,7 +240,7 @@ const panel = new Panel(
       reading: watch ? "Reading the document from phitex watch." : "Reading the project.",
       keptIn: "this machine",
       preparing: "",
-      // (the first step: what this preview waits for. The builtin engine, the extension's own
+      // (the first step: what this preview waits for. The Wasm engine, the extension's own
       // PhiTeX as WebAssembly, started in VS Code; else the phitex program, started as `phitex
       // watch`. "Loading the PhiTeX compiler" read as a download or an install: neither happens)
       steps: [watch ? "Starting phitex watch" : "Starting the engine", "Fetching packages", "Typesetting"],
@@ -291,18 +291,18 @@ async function vscodeSettings(): Promise<SettingsGroup[]> {
     {
       title: "Builds",
       rows: [
-        { id: "v-engine", label: "Engine backend", help: "builtin: PhiTeX in WebAssembly inside VS Code. phitex watch: the native engine. From the preview's next open", kind: "choice", options: [["builtin", "builtin"], ["phitex watch", "phitex watch"]], value: String(c.engine ?? "builtin"), set: set("engine") },
+        { id: "v-engine", label: "Engine backend", help: "Wasm: PhiTeX in WebAssembly inside VS Code. Native: the phitex command on this machine (phitex watch). From the preview's next open", kind: "choice", options: [["builtin", "Wasm"], ["phitex watch", "Native"]], value: String(c.engine ?? "builtin"), set: set("engine") },
         {
           id: "v-threads",
           label: "Threads",
-          help: "From the preview's next open. Automatic: the builtin engine one per core (at most 4), phitex watch one. The output is the same at any count",
+          help: "From the preview's next open. Automatic: the Wasm engine one per core (at most 4), the native engine one. The output is the same at any count",
           kind: "select",
           options: [["0", `Automatic (at most ${Math.min(4, cores)})`], ...Array.from({ length: cores }, (_, i): [string, string] => [String(i + 1), String(i + 1)])],
           value: String(c.threads ?? 0),
           set: (v) => set("threads")(Number(v)),
         },
-        { id: "v-path", label: "The phitex command", help: "phitex.path, for the phitex watch engine", kind: "action", button: c.path ? String(c.path) : "phitex", set: open("path") },
-        { id: "v-graph", label: "Keep the engine's state", help: watch ? "phitex.graph: the builtin engine's. phitex watch keeps its own (phitex config graph)" : "phitex.graph: each document's state kept between sessions, so reopening it builds only what changed", kind: "toggle", value: c.graph !== false, set: set("graph") },
+        { id: "v-path", label: "The phitex command", help: "phitex.path, for the native engine", kind: "action", button: c.path ? String(c.path) : "phitex", set: open("path") },
+        { id: "v-graph", label: "Keep the engine's state", help: watch ? "phitex.graph: the Wasm engine's. The native engine keeps its own (phitex config graph)" : "phitex.graph: each document's state kept between sessions, so reopening it builds only what changed", kind: "toggle", value: c.graph !== false, set: set("graph") },
         { id: "v-trace", label: "Trace", help: "What the preview does, each request and page with its time, in the PhiTeX output", kind: "toggle", value: c.trace === true, set: set("trace") },
         ...(watch ? [wtoggle("watch-write", "Write the PDF into the folder", "phitex watch: after each build, the PDF with its .synctex.gz. From the next watch on."), wtoggle("synctex", "SyncTeX file with a written PDF", "JOB.synctex.gz beside the PDF, for a PDF viewer's jumps")] : []),
       ],
@@ -322,7 +322,7 @@ pane.style.cssText = "position:fixed;inset:0";
 document.body.append(pane);
 panel.dock(pane);
 panel.shown(true);
-// (the builtin engine's preview: the document is opened in the engine now, built (or read back from
+// (the Wasm engine's preview: the document is opened in the engine now, built (or read back from
 // its saved graph), so its first step is said now, the opening playing while the engine starts.
 // Not a link's tab (its document's pages there already) nor the watch's (its document may be built)
 if (!watch && !startAt) panel.loadStep(0, "");
@@ -346,7 +346,7 @@ const session = new PreviewSession(host, pages, watch ? panel : gate(panel, () =
 });
 
 /**
- * Compare (viewer/src/compare.ts), with the builtin engine: the version's
+ * Compare (viewer/src/compare.ts), with the Wasm engine: the version's
  * files and the project's as they are now from the extension host (its
  * session holds no texts: the editor's buffers go to the core through the
  * language server), the marked-up document on a second core of its own

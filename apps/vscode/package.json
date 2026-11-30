@@ -35,7 +35,7 @@
   "capabilities": {
     "untrustedWorkspaces": {
       "supported": "limited",
-      "description": "In Restricted Mode the builtin engine (PhiTeX in WebAssembly, sandboxed in VS Code) previews the folder; the native engine (phitex watch), which runs TeX on your machine, does not run. A folder's own phitex.path and phitex.engine are ignored there.",
+      "description": "In Restricted Mode the Wasm engine (PhiTeX in WebAssembly, sandboxed in VS Code) previews the folder; the native engine (phitex watch), which runs TeX on your machine, does not run. A folder's own phitex.path and phitex.engine are ignored there.",
       "restrictedConfigurations": [
         "phitex.path",
         "phitex.engine"
@@ -65,7 +65,7 @@
       },
       {
         "command": "phitex.switchEngine",
-        "title": "Switch engine (builtin ↔ phitex watch)",
+        "title": "Switch engine (Wasm ↔ Native)",
         "category": "PhiTeX"
       },
       {
@@ -134,10 +134,14 @@
             "builtin",
             "phitex watch"
           ],
+          "enumItemLabels": [
+            "Wasm",
+            "Native"
+          ],
           "default": "builtin",
           "markdownEnumDescriptions": [
             "The engine inside VS Code (WebAssembly): nothing to install, pages updated as you type.",
-            "The `phitex` command's own `phitex watch`: the native engine, faster on large documents; pages updated when a file is saved (turn on auto-save)."
+            "The native engine: the `phitex` command's own `phitex watch`, faster on large documents; pages updated when a file is saved (turn on auto-save)."
           ],
           "description": "Which engine typesets the preview."
         },
@@ -145,7 +149,7 @@
           "type": "string",
           "scope": "machine",
           "default": "phitex",
-          "description": "The phitex command (for the \"phitex watch\" engine): a name on the PATH or a full path."
+          "description": "The phitex command (for the native engine): a name on the PATH or a full path."
         },
         "phitex.trace": {
           "type": "boolean",
@@ -165,7 +169,7 @@
             "XeLaTeX for every project (a `% !TEX program` comment still wins)."
           ],
           "default": "auto",
-          "markdownDescription": "The TeX engine the builtin engine typesets with. A `% !TEX program = …` comment in the main file wins over this. (`phitex watch` chooses its own.)"
+          "markdownDescription": "The TeX engine the Wasm engine typesets with. A `% !TEX program = …` comment in the main file wins over this. (The native engine chooses its own.)"
         },
         "phitex.main": {
           "type": "string",
@@ -176,12 +180,12 @@
           "type": "integer",
           "default": 0,
           "minimum": 0,
-          "markdownDescription": "The engine's threads. `0`: the builtin engine one per core of this machine, at most 4 (more are capped at 4 for now); the watch (`phitex` on your PATH) one thread."
+          "markdownDescription": "The engine's threads. `0`: the Wasm engine one per core of this machine, at most 4 (more are capped at 4 for now); the watch (`phitex` on your PATH) one thread."
         },
         "phitex.graph": {
           "type": "boolean",
           "default": true,
-          "markdownDescription": "Keep each document's engine state between sessions (the builtin engine; for `phitex watch`, `phitex config graph`). Reopening a document then builds only what changed since you closed it: nothing, if nothing did. Kept in this workspace's storage, at most 16 documents."
+          "markdownDescription": "Keep each document's engine state between sessions (the Wasm engine; for the native engine, `phitex config graph`). Reopening a document then builds only what changed since you closed it: nothing, if nothing did. Kept in this workspace's storage, at most 16 documents."
         },
         "phitex.follow": {
           "type": "string",

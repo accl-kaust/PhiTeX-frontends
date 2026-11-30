@@ -19,11 +19,11 @@ Open a `.tex` file and press **Ctrl+Alt+P** (**Cmd+Alt+P** on a Mac), or
 click the **Φ** button in the editor's title bar. The preview opens beside
 the editor, in a tab named after the PDF it shows (`⚡ paper.pdf`).
 
-Nothing else needs installing: the builtin engine runs inside VS Code. The
+Nothing else needs installing: the Wasm engine runs inside VS Code. The
 `phitex` command-line tool is optional, for the native engine (see
 [Engines](#engines)).
 
-The builtin engine downloads the TeX packages a project uses, and asks
+The Wasm engine downloads the TeX packages a project uses, and asks
 before its first download. They are kept for next time, so later builds
 start in seconds. To use your own TeX Live instead and download nothing,
 choose **Use my TeX Live** there: the preview then runs on the `phitex`
@@ -68,15 +68,15 @@ command (the setting `phitex.engine`, `"phitex watch"`).
 
 ## Engines
 
-- **builtin** (the default): PhiTeX compiled to WebAssembly, running in VS
+- **Wasm** (the default; setting value `builtin`): PhiTeX compiled to WebAssembly, running in VS
   Code's extension host. Nothing to install.
-- **phitex watch**: the native `phitex` command, if you have it installed
+- **Native** (setting value `phitex watch`): the native `phitex` command, if you have it installed
   (set `phitex.path`).
 
 **PhiTeX: Switch engine** in the command palette changes between them. If
 the `phitex` command is missing, or too old for the preview (it needs
 `phitex watch --lsp`, PhiTeX 1.0 or later), one notification says which
-file it found and offers to install it, to use the builtin engine, or to
+file it found and offers to install it, to use the Wasm engine, or to
 open the setting. The status bar's tooltip names the `phitex` file and
 version in use.
 
@@ -96,13 +96,13 @@ change one in either place and the other follows.
 
 | Setting | Default | What it does |
 |---|---|---|
-| `phitex.engine` | `builtin` | Which engine typesets the preview: `builtin` or `phitex watch`. |
-| `phitex.path` | `phitex` | The `phitex` command for the `phitex watch` engine: a name on the PATH or a full path. |
-| `phitex.texEngine` | `auto` | The builtin engine's TeX: `auto` (a `% !TEX program` line, else the preamble), `pdflatex` or `xelatex`. |
+| `phitex.engine` | `builtin` | Which engine typesets the preview: `builtin` (Wasm) or `phitex watch` (Native). |
+| `phitex.path` | `phitex` | The `phitex` command for the native engine: a name on the PATH or a full path. |
+| `phitex.texEngine` | `auto` | The Wasm engine's TeX: `auto` (a `% !TEX program` line, else the preamble), `pdflatex` or `xelatex`. |
 | `phitex.main` | (empty) | The project's main `.tex` file, relative to its folder. Empty: the open file if it has `\documentclass`, else the folder's file that has it. |
 | `phitex.follow` | `cursor` | What the pages mark of where you are in the source: `cursor`, `selection` or `dblclick`. |
-| `phitex.graph` | `true` | Keep each document's engine state between sessions, so reopening it builds only what changed (the builtin engine; `phitex watch` has `phitex config graph`). |
-| `phitex.threads` | `0` | The builtin engine's threads. `0`: one per core of this machine, at most 4. |
+| `phitex.graph` | `true` | Keep each document's engine state between sessions, so reopening it builds only what changed (the Wasm engine; `phitex watch` has `phitex config graph`). |
+| `phitex.threads` | `0` | The Wasm engine's threads. `0`: one per core of this machine, at most 4. |
 | `phitex.darkPdf` | `off` | Dark pages: `off`, `on`, or `theme` (when VS Code's theme is dark). |
 | `phitex.opening` | `random` | The loading animations: `random`, `all`, `off`, or those picked, comma separated. |
 | `phitex.underline` | `true` | A wavy line on the pages under what each error and warning is about. |
@@ -136,7 +136,7 @@ There are no analytics, no accounts and no tracking.
 - **Speed varies with what you edit.** Editing a macro that a big TikZ
   picture uses on every point can take a second or more.
 - **Very large TikZ documents**: one the size of the TikZ manual (1,180
-  pages) runs out of memory in the builtin engine; use `phitex watch`.
+  pages) runs out of memory in the Wasm engine; use the native engine.
 
 ## License
 

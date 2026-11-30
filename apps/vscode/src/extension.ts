@@ -1,7 +1,7 @@
 // PhiTeX ⚡ Instant in VS Code: "PhiTeX: Open preview" typesets the project
 // the active .tex file is in and shows its pages in a webview beside the
 // editor (webview.ts: the viewer every host shows, its session and panel,
-// the pages drawn there by MuPDF). Its core is the builtin engine (core.ts:
+// the pages drawn there by MuPDF). Its core is the Wasm engine (core.ts:
 // the wasm core in the extension host, CoreSession) or, with the setting
 // phitex.engine "phitex watch", the native engine as the folder's language
 // server; the webview's requests are relayed to it (relay.ts). The editor's
@@ -72,7 +72,7 @@ async function savePdf(transport: CoreTransport, folder: string, main: string): 
 let builtin: ReturnType<typeof startCore> | undefined;
 /** The files the builtin core was given, across its previews (project.ts); one a core. */
 const coreFiles = new WeakMap<Core, CoreFiles>();
-/** The builtin engine's folder (its document keys), and its preview: the core holds one document, so one preview. */
+/** The Wasm engine's folder (its document keys), and its preview: the core holds one document, so one preview. */
 let builtinFolder = "";
 let builtinView: vscode.WebviewPanel | undefined;
 
@@ -82,7 +82,7 @@ let storeDir = "";
 let graphKv: KeyValue | undefined;
 /** The graphs a workspace keeps at most: past them the least recently used go first. */
 const GRAPH_CAP: GraphCap = { count: 16, bytes: 2 * 1073741824 };
-/** Whether the builtin engine keeps each document's graph (the setting phitex.graph, on by default). */
+/** Whether the Wasm engine keeps each document's graph (the setting phitex.graph, on by default). */
 const graphOn = async () => vscode.workspace.getConfiguration("phitex").get<boolean>("graph") !== false;
 /** The status bar's item (status.ts). */
 let status: StatusItem;
@@ -131,7 +131,7 @@ const PROTOCOL = 1;
 /** The TeX engine for a project's main file (texengine.ts), the setting phitex.texEngine's; one not runnable yet said. */
 function texEngine(main: string | undefined): string {
   const r = texEngineOf(main, vscode.workspace.getConfiguration("phitex").get<string>("texEngine") ?? "auto");
-  if (r.unready) void vscode.window.showWarningMessage(`PhiTeX: this project needs ${r.unready}, which the builtin engine doesn't run yet; the preview uses pdfLaTeX.`);
+  if (r.unready) void vscode.window.showWarningMessage(`PhiTeX: this project needs ${r.unready}, which the Wasm engine doesn't run yet; the preview uses pdfLaTeX.`);
   return r.engine;
 }
 
@@ -182,7 +182,7 @@ export function activate(ctx: vscode.ExtensionContext): void {
     vscode.workspace.onDidChangeConfiguration((e) => void (e.affectsConfiguration("phitex.texEngine") && current && builtinView === current.view && restart())),
     vscode.commands.registerCommand("phitex.savePdf", () => (current ? current.save() : void vscode.window.showWarningMessage("PhiTeX: open the preview first."))),
     vscode.commands.registerCommand("phitex.showLog", () => log.show()),
-    // (from scratch: the builtin engine's files read again from disk first, as the watch reads them itself)
+    // (from scratch: the Wasm engine's files read again from disk first, as the watch reads them itself)
     vscode.commands.registerCommand("phitex.rebuild", async () => (await current?.rescan?.(), exec("phitex.rebuild"))),
     // (Clear cache…: with no scope, the caches listed with their sizes, one or all picked and confirmed
     // (phitex.caches, its old name, the same); with one (the picker's, a keybinding's), that one cleared)
@@ -215,10 +215,10 @@ export function activate(ctx: vscode.ExtensionContext): void {
       const target = set?.workspaceFolderValue !== undefined ? vscode.ConfigurationTarget.WorkspaceFolder : set?.workspaceValue !== undefined ? vscode.ConfigurationTarget.Workspace : vscode.ConfigurationTarget.Global;
       await vscode.workspace.getConfiguration("phitex").update("engine", to, target);
       if (current) await restart();
-      void vscode.window.showInformationMessage(`PhiTeX: the ${to === "builtin" ? "builtin engine (WebAssembly, in VS Code)" : "native engine (phitex watch)"} builds now.`);
+      void vscode.window.showInformationMessage(`PhiTeX: the ${to === "builtin" ? "Wasm engine (WebAssembly, in VS Code)" : "native engine (phitex watch)"} builds now.`);
     }),
     vscode.commands.registerCommand("phitex.menu", async () => {
-      const other = engineSetting() === "builtin" ? "the native engine (phitex watch)" : "the builtin engine (WebAssembly)";
+      const other = engineSetting() === "builtin" ? "the native engine (phitex watch)" : "the Wasm engine (WebAssembly)";
       type Item = vscode.QuickPickItem & { run(): unknown };
       const items: Item[] = [
         ...(current
@@ -302,7 +302,7 @@ function restricted(): void {
   restrictedSaid = true;
   const trust = "Manage Workspace Trust";
   void vscode.window
-    .showInformationMessage("PhiTeX: this folder is in Restricted Mode, so the native engine (phitex watch, which runs TeX on your machine) is off. The builtin engine, sandboxed in VS Code, previews it instead. Trust the folder to use phitex watch.", trust)
+    .showInformationMessage("PhiTeX: this folder is in Restricted Mode, so the native engine (phitex watch, which runs TeX on your machine) is off. The Wasm engine, sandboxed in VS Code, previews it instead. Trust the folder to use phitex watch.", trust)
     .then((a) => a === trust && void vscode.commands.executeCommand("workbench.trust.manage"));
 }
 
@@ -315,7 +315,7 @@ async function preview(ctx: vscode.ExtensionContext, root: string, log: vscode.O
   }
   const folder = ws.uri.fsPath;
   // (Restricted Mode: never the native phitex, which runs TeX (and its shell escape) on this machine; the
-  // builtin engine, sandboxed in WebAssembly, previews the folder instead, and says why once)
+  // Wasm engine, sandboxed in WebAssembly, previews the folder instead, and says why once)
   if (engineSetting() === "phitex watch" && !vscode.workspace.isTrusted) restricted();
   else if (engineSetting() === "phitex watch") return previewWatch(ctx.extensionUri, folder, ed, log);
   if (!builtin) {
@@ -346,8 +346,8 @@ async function preview(ctx: vscode.ExtensionContext, root: string, log: vscode.O
       // its workers ended, its threads may never return)
       if (builtin === started) builtin = undefined;
       void started.then(({ core }) => core.end(true), () => undefined);
-      if (builtinView) disconnected(builtinView, /[.!?]$/.test(why) ? why : `The built-in engine stopped (${why}).`);
-      crashed(`the builtin engine stopped (${why}).`, log);
+      if (builtinView) disconnected(builtinView, /[.!?]$/.test(why) ? why : `The Wasm engine stopped (${why}).`);
+      crashed(`the Wasm engine stopped (${why}).`, log);
     }, graphKv && kvGraphs(graphKv, () => builtinFolder, GRAPH_CAP, graphOn)));
     // (its events, once per core: the status bar's)
     void started.then(({ session }) => session.onEvent((e) => status.event(e as never)), () => undefined);
@@ -638,12 +638,12 @@ const phitexRuns = async (cmd: string) => (await probeNative(cmd)).ok;
 /**
  * A phitex that can't run the preview (none at phitex.path or on the PATH,
  * one too old for `watch --lsp`, one that fails): said once, in words, with
- * what to do: its install page, the builtin engine (nothing to install), the
+ * what to do: its install page, the Wasm engine (nothing to install), the
  * setting. Nothing is started, so the language client says nothing of its own.
  */
 function nativeFailed(n: Exclude<Native, { ok: true }>, open: () => unknown): void {
   status.set({ state: "off" });
-  const install = "Install phitex", builtin = "Use builtin engine", setting = "Open setting";
+  const install = "Install phitex", builtin = "Use Wasm engine", setting = "Open setting";
   void vscode.window.showErrorMessage(nativeProblem(n), install, builtin, setting).then(async (a) => {
     if (a === install) void vscode.env.openExternal(vscode.Uri.parse(INSTALL_URL));
     if (a === setting) void vscode.commands.executeCommand("workbench.action.openSettings", "phitex.path");
@@ -657,7 +657,7 @@ function nativeFailed(n: Exclude<Native, { ok: true }>, open: () => unknown): vo
 }
 
 /**
- * The builtin engine's downloads, asked once before the first: it reads TeX Live's packages
+ * The Wasm engine's downloads, asked once before the first: it reads TeX Live's packages
  * from PhiTeX's package server, never the machine's TeX Live, so a first build fetched them
  * unasked, beside a TeX Live of the user's own. "builtin": allowed (kept, not asked again);
  * "watch": the user's TeX Live through the phitex command (phitex.engine set, nothing
@@ -676,10 +676,10 @@ async function downloads(ctx: vscode.ExtensionContext): Promise<"builtin" | "wat
     {
       modal: true,
       detail:
-        "The builtin engine downloads the TeX Live packages a document uses from PhiTeX's package server (v1.shelf.phitex.org) and keeps them, for offline use. Nothing about your documents is sent.\n\n" +
+        "The Wasm engine downloads the TeX Live packages a document uses from PhiTeX's package server (v1.shelf.phitex.org) and keeps them, for offline use. Nothing about your documents is sent.\n\n" +
         (watch
           ? `Or PhiTeX can typeset with your own TeX Live through the phitex command (${cmd}), and download nothing.`
-          : 'To use your own TeX Live instead, install the phitex command (phitex.org/install.html) and set "PhiTeX: Engine" to "phitex watch".'),
+          : 'To use your own TeX Live instead, install the phitex command (phitex.org/install.html) and set "PhiTeX: Engine" to "Native".'),
     },
     ...(watch ? [local, allow] : [allow]),
   );
@@ -791,9 +791,9 @@ async function startWatch(ext: vscode.Uri, folder: string, ed: vscode.TextEditor
     watches.delete(client);
     view.dispose();
     status.set({ state: "off" });
-    void vscode.window.showErrorMessage(`PhiTeX: phitex ${native.version} (${cmd}) did not start its preview (see the PhiTeX output).`, "View log", "Use builtin engine").then(async (a) => {
+    void vscode.window.showErrorMessage(`PhiTeX: phitex ${native.version} (${cmd}) did not start its preview (see the PhiTeX output).`, "View log", "Use Wasm engine").then(async (a) => {
       if (a === "View log") log.show();
-      if (a === "Use builtin engine") await vscode.workspace.getConfiguration("phitex").update("engine", "builtin", vscode.ConfigurationTarget.Global), void vscode.commands.executeCommand("phitex.preview");
+      if (a === "Use Wasm engine") await vscode.workspace.getConfiguration("phitex").update("engine", "builtin", vscode.ConfigurationTarget.Global), void vscode.commands.executeCommand("phitex.preview");
     });
     return;
   }
@@ -822,13 +822,13 @@ async function startWatch(ext: vscode.Uri, folder: string, ed: vscode.TextEditor
   link.onEvent((e) => status.event(e as never));
   if (status.state === "starting") status.set({ state: "ready" });
   view.webview.html = viewHtml(view.webview, ext, "watch");
-  // (the project's texts and figures, for Compare's own core: the builtin engine's preview reads them as it opens)
+  // (the project's texts and figures, for Compare's own core: the Wasm engine's preview reads them as it opens)
   const project = await loadProject(folder);
   const names = watchRoot(folder, main, existsSync(join(folder, "phitex.toml")));
   subs.push(
     // (the watch's names are from where it runs: the main file's folder, as latexmk -cd; changes.ts's watchRoot)
     relay(view, link, names, () => void savePdf(link, folder, main), (s) => log.appendLine(s), tabsAt(ext, view, "watch", link, names, () => void savePdf(link, folder, main), log)),
-    // (Compare, as in the builtin engine's preview: the version from git, typeset by a core of this host's own)
+    // (Compare, as in the Wasm engine's preview: the version from git, typeset by a core of this host's own)
     compareHost(view, { root: ext.fsPath, folder, main, files: Object.keys(project.files), binaries: project.binaries, log: (s) => log.append(s.endsWith("\n") ? s : s + "\n") }),
     { dispose: () => link.close() },
   );

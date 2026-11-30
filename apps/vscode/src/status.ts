@@ -63,7 +63,7 @@ export class StatusItem implements vscode.Disposable {
   private draw(): void {
     const s = this.now;
     const it = this.item;
-    const engine = s.engine === "native" ? `phitex watch (native${this.nativeBinary ? `: ${this.nativeBinary}` : ""})` : s.engine === "wasm" ? "builtin (WebAssembly)" : "";
+    const engine = s.engine === "native" ? `Native (phitex watch${this.nativeBinary ? `: ${this.nativeBinary}` : ""})` : s.engine === "wasm" ? "Wasm (WebAssembly)" : "";
     const problems = `${s.errors ? ` $(error) ${s.errors}` : ""}${s.warnings ? ` $(warning) ${s.warnings}` : ""}`;
     it.backgroundColor = s.state === "crashed" ? new vscode.ThemeColor("statusBarItem.errorBackground") : s.state === "failed" ? new vscode.ThemeColor("statusBarItem.warningBackground") : undefined;
     switch (s.state) {
