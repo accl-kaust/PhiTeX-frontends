@@ -110,20 +110,7 @@
    "ms": 10000
   },
   {
-   "what": "(a first right-click there: the page's marks asked of the editor tab's diff (a page's marks are asked at its first right-click, as in the editor tab with this look))",
-   "pointer": "",
-   "at": "(() => { const P = document.querySelector('phitex-preview').shadowRoot; for (const x of P.querySelectorAll('.slot .phx-text text')) { const k = x.textContent.indexOf('Author paragraph'); if (k < 0 || !x.firstChild) continue; x.scrollIntoView({ block: 'center' }); const r = document.createRange(); r.setStart(x.firstChild, k); r.setEnd(x.firstChild, k + 6); const b = r.getBoundingClientRect(); if (b.width) return [b.left + b.width / 2, b.top + b.height / 2]; } return null; })()",
-   "ms": 1500,
-   "press": true,
-   "right": true
-  },
-  {
-   "key": "Escape",
-   "code": "Escape",
-   "vk": 27
-  },
-  {
-   "what": "detached: a right-click on version 4's struck sentence gives the change's menu (the marks from the editor tab's diff)",
+   "what": "detached: the first right-click on version 4's struck sentence gives the change's menu (the page's marks from the editor tab's diff known before a press can land, whatever the look)",
    "pointer": "",
    "at": "(() => { const P = document.querySelector('phitex-preview').shadowRoot; for (const x of P.querySelectorAll('.slot .phx-text text')) { const k = x.textContent.indexOf('Author paragraph'); if (k < 0 || !x.firstChild) continue; x.scrollIntoView({ block: 'center' }); const r = document.createRange(); r.setStart(x.firstChild, k); r.setEnd(x.firstChild, k + 6); const b = r.getBoundingClientRect(); if (b.width) return [b.left + b.width / 2, b.top + b.height / 2]; } return null; })()",
    "press": true,
