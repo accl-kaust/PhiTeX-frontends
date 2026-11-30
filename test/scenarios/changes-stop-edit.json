@@ -1,0 +1,163 @@
+{
+ "project": "test/scenarios/changes",
+ "history": "test/scenarios/changes.history.json",
+ "strict": true,
+ "storage": {
+  "tipsSeen": [
+   "compare",
+   "blame",
+   "changes",
+   "timing",
+   "clean",
+   "dark"
+  ],
+  "panel": {},
+  "visits": {}
+ },
+ "name": "changes-stop-edit",
+ "steps": [
+  {
+   "check": "typeof mockEditor !== 'undefined' && mockEditor.text().includes('\\\\section{Results}')",
+   "page": true,
+   "what": "the editor open on main.tex",
+   "ms": 30000
+  },
+  {
+   "type": "Before the compare, a sentence typed.\n\n",
+   "after": "\\section{Results}\n",
+   "keys": 0
+  },
+  {
+   "onpage": "Before the compare",
+   "ms": 60000
+  },
+  {
+   "idle": 1500
+  },
+  {
+   "compare": 1,
+   "ms": 120000
+  },
+  {
+   "check": "globalThis.__phitexCompare.showing",
+   "is": "diff",
+   "what": "comparing: the diff's pages shown",
+   "ms": 30000
+  },
+  {
+   "type": "Typed while comparing, a new sentence.\n\n",
+   "after": "\\section{Results}\n",
+   "keys": 0
+  },
+  {
+   "idle": 2500
+  },
+  {
+   "click": "#chg-stop"
+  },
+  {
+   "check": "globalThis.__phitexCompare.showing",
+   "is": "current",
+   "what": "stopped: the pages back to the current version",
+   "ms": 5000
+  },
+  {
+   "onpage": "Typed while comparing",
+   "ms": 30000
+  },
+  {
+   "check": "[globalThis.__phitexCompare.shown() === globalThis.__phitexSession, !!globalThis.__phitexCompare.c, !!document.querySelector('phitex-preview').shadowRoot.querySelector('#opening:not([hidden])')]",
+   "is": [
+    true,
+    false,
+    false
+   ],
+   "what": "stopped: the editor's own pages shown (no compare session left), no opening over them",
+   "ms": 5000
+  },
+  {
+   "type": "And after stopping, another one.\n\n",
+   "after": "\\section{Results}\n",
+   "keys": 0
+  },
+  {
+   "onpage": "after stopping, another",
+   "ms": 30000
+  },
+  {
+   "replace": "after stopping, another",
+   "with": "after stopping, one more"
+  },
+  {
+   "onpage": "after stopping, one more",
+   "ms": 30000
+  },
+  {
+   "shot": "stopped"
+  },
+  {
+   "check": "(() => { const C = document.querySelector('phitex-preview').shadowRoot.querySelector('#chg').shadowRoot; if (C.querySelector('.chg-pop').hidden) document.getElementById('phitex-changes').click(); return !C.querySelector('.chg-pop').hidden; })()",
+   "page": true,
+   "what": "Changes open again",
+   "ms": 5000
+  },
+  {
+   "check": "(() => { const C = document.querySelector('phitex-preview').shadowRoot.querySelector('#chg').shadowRoot; C.querySelector('#chg-from')?.click(); return !!C.querySelector('.phx-commits .row[data-id=\"v1\"]'); })()",
+   "page": true,
+   "what": "the From picker lists version 1",
+   "ms": 30000
+  },
+  {
+   "check": "(() => { const C = document.querySelector('phitex-preview').shadowRoot.querySelector('#chg').shadowRoot; C.querySelector('.phx-commits .row[data-id=\"v1\"]').click(); return true; })()",
+   "page": true,
+   "what": "version 1 clicked"
+  },
+  {
+   "wait": 200
+  },
+  {
+   "check": "(() => { const C = document.querySelector('phitex-preview').shadowRoot.querySelector('#chg').shadowRoot; C.querySelector('.phx-commits .row:not([data-i]):not(.skel)')?.click(); return !!C.querySelector('#chg-stop') && !C.querySelector('.prog').hidden; })()",
+   "page": true,
+   "what": "a second compare started, its version still being fetched",
+   "ms": 3000
+  },
+  {
+   "click": "#chg-stop"
+  },
+  {
+   "wait": 12000
+  },
+  {
+   "check": "[globalThis.__phitexCompare.showing, !!globalThis.__phitexCompare.c, globalThis.__phitexCompare.shown() === globalThis.__phitexSession]",
+   "is": [
+    "current",
+    false,
+    true
+   ],
+   "what": "stopped while it was starting: no compare left (its start ended there), the editor's own pages shown"
+  },
+  {
+   "type": "Typed after a stopped start.\n\n",
+   "after": "\\section{Results}\n",
+   "keys": 0
+  },
+  {
+   "onpage": "after a stopped start",
+   "ms": 30000
+  },
+  {
+   "replace": "after a stopped start",
+   "with": "after a start stopped"
+  },
+  {
+   "onpage": "after a start stopped",
+   "ms": 30000
+  },
+  {
+   "shot": "after"
+  }
+ ],
+ "mockEnv": {
+  "MOCK_HISTORY_DELAY": "2500"
+ }
+}

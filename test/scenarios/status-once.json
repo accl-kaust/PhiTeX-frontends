@@ -1,0 +1,47 @@
+{
+ "project": "test/scenarios/ci",
+ "name": "status-once",
+ "//": "One keystroke, one time in the status: its build's, the timings' Build row (its paint after it said a second number a moment later, keystroke to page: \"Built · 54 ms\", then \"· 82 ms\").",
+ "storage": {
+  "tipsSeen": [
+   "compare",
+   "timing",
+   "clean",
+   "dark",
+   "blame",
+   "changes",
+   "download"
+  ]
+ },
+ "steps": [
+  {
+   "idle": 1500
+  },
+  {
+   "type": "x",
+   "after": "\\begin{document}\n",
+   "keys": 0
+  },
+  {
+   "idle": 1500
+  },
+  {
+   "what": "one letter: the status says its build's time, the timings' Build row",
+   "check": "(() => { const P = document.querySelector('phitex-preview').shadowRoot; const st = document.querySelector('#phitex-status .phitex-st-more').textContent.replace(/^· /, ''); document.getElementById('phitex-status').click(); const t = P.querySelector('#m-time').innerText; const b = (t.match(/\\nBuild\\s+([\\d.]+ m?s)/) || [])[1]; document.getElementById('phitex-status').click(); return st === b || [st, b]; })()",
+   "is": true
+  },
+  {
+   "type": "y",
+   "after": "\\begin{document}\nx",
+   "keys": 0
+  },
+  {
+   "idle": 1500
+  },
+  {
+   "what": "another letter: the same",
+   "check": "(() => { const P = document.querySelector('phitex-preview').shadowRoot; const st = document.querySelector('#phitex-status .phitex-st-more').textContent.replace(/^· /, ''); document.getElementById('phitex-status').click(); const t = P.querySelector('#m-time').innerText; const b = (t.match(/\\nBuild\\s+([\\d.]+ m?s)/) || [])[1]; document.getElementById('phitex-status').click(); return st === b || [st, b]; })()",
+   "is": true
+  }
+ ]
+}
