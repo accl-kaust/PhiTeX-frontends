@@ -721,6 +721,9 @@ const DOCK_CSS = `
     width: 220px; overflow: hidden; }
   #phitex-status .phitex-st-text { font-weight: 600; }
   #phitex-status .phitex-st-more { opacity: .75; }
+  #phitex-status.err:hover { background: none; }
+  #phitex-status.err > span { padding: 2px 3px; border-radius: 4px; }
+  #phitex-status.err > span:hover { background: rgb(127 127 127 / 22%); opacity: 1; }
   /* (a slot of 220 px: its words change with every build, the buttons after it never move; long words cut short, its time never) */
   #phitex-status { justify-content: flex-start; }
   #phitex-status > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -1060,7 +1063,8 @@ function dockInOverleaf(panel: Panel): Dock {
     b.querySelector(".phitex-st-more")!.textContent = st.more ? `· ${st.more}` : "";
     b.classList.toggle("err", st.err);
     // (its title says the state it shows, the start's no more)
-    b.title = `${st.text}${st.more ? ` · ${st.more}` : ""}. Click for the last build's times (PhiTeX)`;
+    b.title = st.err && st.more ? `${st.text}: click for the problems (PhiTeX)` : `${st.text}${st.more ? ` · ${st.more}` : ""}. Click for the last build's times (PhiTeX)`;
+    (b.querySelector(".phitex-st-more") as HTMLElement).title = st.more ? "The last build's times (PhiTeX)" : "";
   });
 
   /** In Overleaf's left toolbar, where its logs and download are: ours (PhiTeX's diagnostics and PDF). */
@@ -1113,7 +1117,8 @@ function dockInOverleaf(panel: Panel): Dock {
     };
     // (the last build's times under the button, as the panel's own status opens them; the settings are the zoom menu's)
     const stBtn = l.querySelector<HTMLElement>("#phitex-status")!;
-    stBtn.onclick = (e) => (e.stopPropagation(), panel.timingAt(stBtn));
+    // (naming errors, it is two targets: its words the problems, its time ("· 1.1 s") the timings)
+    stBtn.onclick = (e) => (e.stopPropagation(), panel.timingAt(stBtn, !!(e.target as Element).closest?.(".phitex-st-more")));
     const menu = l.querySelector<HTMLElement>("#phitex-dlmenu")!,
       more = l.querySelector<HTMLElement>("#phitex-dlmore")!;
     const instant = () => {
