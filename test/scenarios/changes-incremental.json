@@ -1,0 +1,76 @@
+{
+ "project": "test/scenarios/changes-incremental",
+ "history": "test/scenarios/changes-incremental.history.json",
+ "name": "changes-incremental",
+ "storage": {
+  "tipsSeen": [
+   "compare",
+   "blame",
+   "timing",
+   "clean",
+   "dark",
+   "changes"
+  ],
+  "panel": {},
+  "visits": {}
+ },
+ "steps": [
+  {
+   "graph": "clear",
+   "ms": 120000
+  },
+  {
+   "idle": 3000
+  },
+  {
+   "graph": "saved",
+   "ms": 120000
+  },
+  {
+   "idle": 2000
+  },
+  {
+   "compare": 1,
+   "has": [
+    "OLDWORD"
+   ],
+   "ms": 120000
+  },
+  {
+   "check": "globalThis.__phitexCompare.c.session.trace.some((e) => e.k === 'core: build')",
+   "what": "the diff built",
+   "ms": 60000
+  },
+  {
+   "idle": 2000
+  },
+  {
+   "check": "(() => { const clean = globalThis.__phitexSession.trace.filter((e) => e.k === 'core: build')[0].d.ran, b = globalThis.__phitexCompare.c.session.trace.filter((e) => e.k === 'core: build'), ran = b.reduce((n, e) => n + e.d.ran, 0), loaded = globalThis.__phitexCompare.c.session.trace.some((e) => e.k === 'core: graph' && e.d.loaded); return (loaded && ran * 2 < clean) || `graph loaded ${loaded}; the diff ran ${ran} nodes (${b.map((e) => e.d.ran).join(' + ')}), the editor's clean build ${clean}`; })()",
+   "what": "the diff's opening starts from the editor's graph and runs under half of a clean build's nodes (3 changed paragraphs in 3 \\input files)"
+  },
+  {
+   "check": "(() => { const g = globalThis.__phitexCompare.c.session.trace.filter((e) => e.k === 'core: graph' && (e.d.saving || e.d.saved || e.d.given_up)); return g.length === 0 || g.map((e) => e.d.notes ?? e.d); })()",
+   "what": "the diff's core saves no graph (the editor's worker kept for the editor)"
+  },
+  {
+   "eval": "(globalThis.__n0 = globalThis.__phitexCompare.c.session.trace.filter((e) => e.k === 'core: build').length, globalThis.__e0 = globalThis.__phitexSession.trace.filter((e) => e.k === 'core: build').length, 1)"
+  },
+  {
+   "type": "More ",
+   "after": "\\section{Section 1}\\label{sec:1}\n",
+   "keys": 0
+  },
+  {
+   "check": "globalThis.__phitexCompare.c.session.trace.filter((e) => e.k === 'core: build').length > globalThis.__n0 && globalThis.__phitexSession.trace.filter((e) => e.k === 'core: build').length > globalThis.__e0",
+   "what": "the keystroke built in the editor and in the diff",
+   "ms": 30000
+  },
+  {
+   "idle": 2000
+  },
+  {
+   "check": "(() => { const e = globalThis.__phitexSession.trace.filter((e) => e.k === 'core: build').slice(globalThis.__e0), d = globalThis.__phitexCompare.c.session.trace.filter((x) => x.k === 'core: build').slice(globalThis.__n0); const er = e.reduce((n, x) => n + x.d.ran, 0), dr = d.reduce((n, x) => n + x.d.ran, 0), ew = e.reduce((n, x) => n + x.d.wall_ms, 0), dw = d.reduce((n, x) => n + x.d.wall_ms, 0); return (dr <= 2 * er + 20 && dw <= 2 * ew + 150) || `the diff ran ${dr} nodes in ${Math.round(dw)} ms, the editor ${er} in ${Math.round(ew)} ms`; })()",
+   "what": "a keystroke while comparing costs the diff about what it costs the editor"
+  }
+ ]
+}

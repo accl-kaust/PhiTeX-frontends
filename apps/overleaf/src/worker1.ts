@@ -161,9 +161,9 @@ async function start(doc: string): Promise<{ core: Core; session: CoreSession }>
     },
     // (each document's persisted graph, in this browser's IndexedDB under the project's name: at most BROWSER_CAP;
     // the editor's last one kept here too. A compare's core is given the editor's, opened as the editor's main
-    // file: its first build an edit of the editor's build. It saves none: its graph is not the document's)
+    // file: its first build an edit of the editor's build. It saves none, the core told so (keeps: false, its open's graph "load"): its graph is not the document's)
     graphs: doc
-      ? { on: async () => true, get: async (d) => (editorGraph?.doc === d ? editorGraph.bytes : await editorGraphs.get(d).catch(() => null)), put: async () => {}, drop: async () => {} }
+      ? { on: async () => true, keeps: false, get: async (d) => (editorGraph?.doc === d ? editorGraph.bytes : await editorGraphs.get(d).catch(() => null)), put: async () => {}, drop: async () => {} }
       : { ...editorGraphs, put: (d, bytes) => ((editorGraph = { doc: d, bytes }), editorGraphs.put(d, bytes)), drop: (d) => ((editorGraph = undefined), editorGraphs.drop(d)) },
     // (the core about to abort says why first (`lost`: out of memory, a panic): the tab told that, not the trap after it)
     event: (e: { event?: string; why?: string; message?: string; notes?: string[] }) => {

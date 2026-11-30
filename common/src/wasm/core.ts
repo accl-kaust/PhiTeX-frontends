@@ -155,8 +155,8 @@ export interface Open {
   ini?: boolean;
   /** `\write18`'s allowed commands run by the host (`CoreOptions.shell`). */
   shell?: boolean;
-  /** The document's graph kept (`Core.giveGraph`, given before): loaded at the first build, saved at a pause after each. */
-  graph?: boolean;
+  /** The document's graph kept (`Core.giveGraph`, given before): loaded at the first build, saved at a pause after each; "load": loaded, none saved (GraphStore.keeps false). */
+  graph?: boolean | "load";
   /** The project's latexmk rc files by path, and whether its other settings apply (PhiTeX's docs/latexmkrc.md). */
   latexmk?: { files: Record<string, string>; exact: boolean };
   /** Every path of the project (a TEXINPUTS `//` folder's subfolders). */
@@ -968,7 +968,7 @@ export class CoreSession implements CoreTransport {
         this.core.tell?.({ event: "opening", main: o.main, graphs: graph, kept: graph && this.core.graphFound });
         // (the date at the open, the user's local one unless the host gives
         // another: every build of the session has it, as a watch's)
-        this.core.open({ ...this.opts, date: this.opts.date ?? localDate(), main: o.main, text, engine: engineFor(text, o.engine ?? this.opts.engine), latexmk: o.latexmk, projectFiles: o.projectFiles, rootOutDir: o.rootOutDir, caseInsensitive: o.caseInsensitive, graph });
+        this.core.open({ ...this.opts, date: this.opts.date ?? localDate(), main: o.main, text, engine: engineFor(text, o.engine ?? this.opts.engine), latexmk: o.latexmk, projectFiles: o.projectFiles, rootOutDir: o.rootOutDir, caseInsensitive: o.caseInsensitive, graph: graph && this.core.graphs?.keeps === false ? "load" : graph });
       } catch (e) {
         return { ok: false, error: String(e) };
       }

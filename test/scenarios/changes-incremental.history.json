@@ -1,0 +1,11 @@
+{
+  "users": {
+    "carol": { "id": "5f00000000000000000ca401", "first_name": "Carol", "last_name": "Ito", "email": "carol@example.org" }
+  },
+  "updates": [
+    { "v": 1, "user": "carol", "ago": "3d", "files": ["main.tex", "sections/s0.tex", "sections/s1.tex", "sections/s2.tex", "sections/s3.tex"] },
+    { "v": 2, "user": "carol", "ago": "1h", "files": ["main.tex", "sections/s0.tex", "sections/s1.tex", "sections/s2.tex", "sections/s3.tex"] }
+  ],
+  "labels": [],
+  "versions": { "1": "changes-incremental-v1" }
+}

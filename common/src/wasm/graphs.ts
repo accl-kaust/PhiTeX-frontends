@@ -22,6 +22,12 @@ export interface GraphStore {
   drop(doc: string): Promise<void>;
   /** Whether graphs are kept (the host's setting; on by default). */
   on(): Promise<boolean>;
+  /**
+   * False: a graph given is loaded, none is saved (the core told so, its
+   * open's `graph: "load"`): a document built from another's graph whose
+   * own the host does not keep (Compare's marked-up document).
+   */
+  keeps?: boolean;
 }
 
 /** How many graphs, and how many bytes of them, a store keeps at most. */
