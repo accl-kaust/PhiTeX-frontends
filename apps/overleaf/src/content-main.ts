@@ -1215,12 +1215,18 @@ function dockInOverleaf(panel: Panel): Dock {
     welcomeDone?.(false);
   }
 
-  /** A release's thank-you: each reporter's name, aglow, linked to their GitHub. */
-  function thanked(logins: string[] | undefined): Node | string {
-    if (!logins?.length) return "";
-    const names = logins.map((l) => html`<a class="phitex-glow" target="_blank" rel="noopener" href="${`https://github.com/${encodeURIComponent(l)}`}">@${l}</a>`);
-    const list = names.flatMap((n, i) => (i === 0 ? [n] : [i === names.length - 1 ? " and " : ", ", n]));
-    return html`<div class="phitex-news-thanks">Thank you ${list} for your reports ♥</div>`;
+  /** A release's thank-you: each reporter's and each contributor's name, aglow, linked to their GitHub,
+   *  e.g. "Thank you @a and @b for your reports and @c for your pull request ♥". */
+  function thanked(n: News): Node | string {
+    const names = (logins: string[]): (Node | string)[] =>
+      logins
+        .map((l) => html`<a class="phitex-glow" target="_blank" rel="noopener" href="${`https://github.com/${encodeURIComponent(l)}`}">@${l}</a>`)
+        .flatMap((a, i) => (i === 0 ? [a] : [i === logins.length - 1 ? " and " : ", ", a]));
+    const reports = n.thanks?.length ? [...names(n.thanks), " for your reports"] : [];
+    const pulls = n.pulls?.length ? [...names(n.pulls), n.pulls.length === 1 ? " for your pull request" : " for your pull requests"] : [];
+    if (!reports.length && !pulls.length) return "";
+    const said = reports.length && pulls.length ? [...reports, " and ", ...pulls] : [...reports, ...pulls];
+    return html`<div class="phitex-news-thanks">Thank you ${said} ♥</div>`;
   }
 
   /** What's new: once after an update (or from settings), in the tip's style. */
@@ -1249,7 +1255,7 @@ function dockInOverleaf(panel: Panel): Dock {
       header: [h("span", { "aria-hidden": "true" }, "✨"), `What's new in PhiTeX ${items[0].version}`],
       // (an item's few inline tags as elements: rich)
       body: [
-        ...items.map((n) => html`<div class="phitex-news-entry"><div class="phitex-news-title">${n.title} <span class="text-muted small">${n.version} · ${n.date}</span></div><ul>${n.items.map((i) => html`<li>${rich(i)}</li>`)}</ul>${thanked(n.thanks)}</div>`),
+        ...items.map((n) => html`<div class="phitex-news-entry"><div class="phitex-news-title">${n.title} <span class="text-muted small">${n.version} · ${n.date}</span></div><ul>${n.items.map((i) => html`<li>${rich(i)}</li>`)}</ul>${thanked(n)}</div>`),
         html`<div class="small text-muted">From the unofficial PhiTeX extension, not Overleaf.</div>`,
       ],
       actions: [...links, ok],

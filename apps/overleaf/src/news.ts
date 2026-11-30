@@ -12,6 +12,8 @@ export interface News {
   items: string[];
   /** GitHub logins of the people whose reports shaped this release: thanked under its notes, their names aglow. */
   thanks?: string[];
+  /** GitHub logins of the people whose pull requests were merged in this release: thanked after the reporters, in the same glow. */
+  pulls?: string[];
   /** A button beside "Got it" (e.g. a donation page), opened in a new tab. */
   link?: { label: string; href: string };
 }
