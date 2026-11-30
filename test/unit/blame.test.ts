@@ -7,14 +7,16 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
-import { mkdtempSync, readFileSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { blame } from "../../apps/vscode/src/blame.ts";
+import { blame, sources } from "../../apps/vscode/src/blame.ts";
+import { vscodeBlame } from "../../apps/vscode/src/blamehost.ts";
 import { md5, overleafHistory, overleafHue } from "../../apps/overleaf/src/blame.ts";
 import { ProjectHistory } from "../../apps/overleaf/src/olhistory.ts";
 import type { PageFetch } from "../../apps/overleaf/src/history.ts";
-import type { BlameData } from "../../common/src/viewer/blame.ts";
+import { Blame, type BlameData } from "../../common/src/viewer/blame.ts";
+import type { CoreRes } from "../../common/src/viewer/session.ts";
 import type { Commit } from "../../common/src/viewer/commits.ts";
 
 const git = (dir: string, who: string, ...args: string[]) =>
@@ -47,6 +49,55 @@ test("VS Code: each line's commit from git, the editor's unsaved line not commit
   // (not a repository: said)
   const bare = await blame(mkdtempSync(join(tmpdir(), "phitex-nogit-")), ["main.tex"]);
   assert.equal(bare.ok, false);
+});
+
+/** A stand-in for the DOM Blame's popover side touches: elements that hold nothing, a stage with no page on it. */
+function noPages(): ConstructorParameters<typeof Blame>[0] {
+  const el = (): any => ({
+    className: "", hidden: false, style: {}, dataset: {}, classList: { add() {}, remove() {}, toggle() {}, contains: () => false },
+    setAttribute() {}, append() {}, after() {}, remove() {}, replaceChildren() {}, addEventListener() {},
+    querySelector: () => null, querySelectorAll: () => [], closest: () => null, contains: () => false,
+  });
+  const g = globalThis as any;
+  g.document ??= { createElement: el, addEventListener() {} };
+  g.MutationObserver ??= class { observe() {} disconnect() {} };
+  // (the card's warm-up layout: none here)
+  g.requestIdleCallback ??= () => 0;
+  return { root: el(), stage: el(), pageSize: () => ({ w: 612, h: 792 }), dark: () => false, msg() {} };
+}
+
+test("VS Code: Blame asked before the pages' origins are made blames the main file and what it inputs, from the extension host (phitex watch's first build still streaming)", async () => {
+  const dir = mkdtempSync(join(tmpdir(), "phitex-blame-src-"));
+  git(dir, "Alice", "init", "-q");
+  writeFileSync(join(dir, "main.tex"), "\\documentclass{article}\n\\begin{document}\nAlice's text.\n\\input{sec}\n\\end{document}\n");
+  writeFileSync(join(dir, "sec.tex"), "A section by Alice.\n");
+  // (a .tex the main file does not input: not its source)
+  writeFileSync(join(dir, "draft.tex"), "\\documentclass{article}\n\\begin{document}\nAn old draft.\n\\end{document}\n");
+  git(dir, "Alice", "add", "-A");
+  git(dir, "Alice", "commit", "-q", "-m", "First draft");
+  writeFileSync(join(dir, "sec.tex"), "A section by Alice.\nBob's line.\n");
+  git(dir, "Bob", "commit", "-q", "-am", "Bob's line");
+  assert.deepEqual(await sources(dir, "main.tex"), ["main.tex", "sec.tex"]);
+  assert.deepEqual(await sources(dir, "none.tex"), []);
+  // (a main file in a folder: the watch runs there and names its files from there, as the relay's folder does)
+  mkdirSync(join(dir, "notes", "paper"), { recursive: true });
+  writeFileSync(join(dir, "notes", "paper", "main.tex"), "\\documentclass{article}\n\\begin{document}\n\\input{chap}\n\\end{document}\n");
+  writeFileSync(join(dir, "notes", "paper", "chap.tex"), "A chapter.\n");
+  assert.deepEqual(await sources(join(dir, "notes", "paper"), "main.tex"), ["main.tex", "chap.tex"]);
+  // (the extension host's answers, as relay.ts gives them; the session's glyphs none yet: phitex watch answers
+  // "page 0's origins are not made yet" while its first build streams, the viewer's session gives no glyph)
+  const request = async (op: any): Promise<CoreRes> =>
+    op.op === "blame" ? blame(dir, op.files ?? [], undefined, op) : op.op === "vsc-sources" ? { ok: true, json: { files: await sources(dir, "main.tex") } } : { ok: false, error: `no ${op.op} here` };
+  const b = new Blame(noPages(), vscodeBlame(request, { pageGlyphs: async () => [], text: () => undefined }));
+  b.setLook({ detail: "line" });
+  b.toggle(true);
+  for (let i = 0; i < 400 && (b.summary().busy || !b.summary().lines); i++) await new Promise((r) => setTimeout(r, 10));
+  const s = b.summary();
+  // (before, the webview's sources were the session's texts, none, then the pages' files, none yet: "Nothing to blame yet" for good)
+  assert.equal(s.error, "");
+  // (the lines with words a reader reads: main.tex's one, sec.tex's two; draft.tex's none)
+  assert.deepEqual(s.people.map((p) => [p.name, p.n]), [["Alice", 2], ["Bob", 1]]);
+  b.toggle(false);
 });
 
 /**

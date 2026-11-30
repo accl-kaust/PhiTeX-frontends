@@ -10,7 +10,7 @@
 
 import { Panel, type PanelPrefs, type SettingRow, type SettingsGroup, type ViewPrefs } from "../../../common/src/viewer/panel.ts";
 import { Compare, gate } from "../../../common/src/viewer/compare.ts";
-import { sourceFiles, type BlameData } from "../../../common/src/viewer/blame.ts";
+import { vscodeBlame } from "./blamehost.ts";
 import type { ChangesHost, ChangesRunner } from "../../../common/src/viewer/changes.ts";
 import type { Commit } from "../../../common/src/viewer/commits.ts";
 import { html } from "../../../common/src/viewer/html.ts";
@@ -207,21 +207,9 @@ const panel = new Panel(
   {
     host: "vscode",
     outline: true,
-    // (Blame: the folder's git history, read by the extension host (blame.ts there); the
-    // pages' places from the session's glyphs; Compare against a commit's parent)
-    blame: startAt
-      ? undefined
-      : {
-          async blame(files, o) {
-            const r = await relay.request({ op: "blame", files, ...(o ? { ws: o.ws, moved: o.moved, skip: o.skip } : {}) });
-            return r.ok ? (r.json as unknown as BlameData) : (r.error ?? "no git history here");
-          },
-          glyphs: (k) => session.pageGlyphs(k),
-          // (the sources: the main file and what it inputs, as the session has them; none known (phitex watch): the pages')
-          sources: () => sourceFiles(session.main, Object.keys(session.texts()), (f) => session.text(f)),
-          text: (f) => session.text(f),
-          goto: (file, line) => void relay.request({ op: "source", file, line, col: 1 }),
-        },
+    // (Blame: the folder's git history and the project's sources, read by the extension host
+    // (blame.ts there); the pages' places from the session's glyphs (blamehost.ts))
+    blame: startAt ? undefined : vscodeBlame((op) => relay.request(op), { pageGlyphs: (k) => session.pageGlyphs(k), text: (f) => session.text(f) }),
     // (Changes: the folder's git history and its versions' files read by the extension host (relay.ts),
     // the diff typeset by a core of its own (compare.ts). A tab opened at a place has none: its preview has)
     changes: startAt ? undefined : changesHost,

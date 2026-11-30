@@ -8,7 +8,7 @@ import * as vscode from "vscode";
 import type { CoreEvent, CoreRes, CoreTransport } from "../../../common/src/viewer/session.ts";
 import type { Down, Up } from "./webview.ts";
 import { latexdiff } from "./compare.ts";
-import { blame, filesAt, log as gitLog } from "./blame.ts";
+import { blame, filesAt, log as gitLog, sources } from "./blame.ts";
 import { availableParallelism } from "node:os";
 import { readFile, stat } from "node:fs/promises";
 import { isAbsolute, join } from "node:path";
@@ -29,13 +29,16 @@ export type Relayed = Omit<CoreTransport, "onEvent"> & { onEvent(cb: (e: CoreEve
 
 /**
  * What the webview of `view` asks, answered by `core`; `pdf`: its download
- * asked; `folder`: the project's, its files' names from it. Disposed, it
+ * asked; `folder`: the project's, its files' names from it; `main`: its main
+ * file, named from there (Blame's sources; none: a tab opened at a place,
+ * which has no Blame). Disposed, it
  * stops hearing the core's events too: the builtin core outlives its
  * previews, and a closed preview's webview throws on postMessage ("Webview
  * is disposed"), which kept every later preview from hearing an event (no
  * build, no page: the opening sheet for ever).
  */
-export function relay(view: vscode.WebviewPanel, core: Relayed, folder: string, pdf: () => void, log?: (s: string) => void, openAt?: (k: number, top: number | null) => void): vscode.Disposable {
+export function relay(view: vscode.WebviewPanel, core: Relayed, folder: string, pdf: () => void, log?: (s: string) => void, openAt?: (k: number, top: number | null) => void, main?: string): vscode.Disposable {
+  const editorText = (path: string) => vscode.workspace.textDocuments.find((d) => d.uri.scheme === "file" && d.uri.fsPath === path)?.getText();
   const off = core.onEvent((e: CoreEvent) => void view.webview.postMessage({ t: "event", e } satisfies Down));
   // (a phitex.* setting changed anywhere (VS Code's Settings, settings.json): the preview's dialog and its
   // own choices read it again, so the two never differ; VS Code's setting is the one source)
@@ -63,7 +66,9 @@ export function relay(view: vscode.WebviewPanel, core: Relayed, folder: string, 
             : m.op.op === "vsc-source"
               ? await source(folder, String(m.op.file))
             : m.op.op === "blame"
-              ? await blame(folder, (m.op.files as string[] | undefined) ?? [], (path) => vscode.workspace.textDocuments.find((d) => d.uri.scheme === "file" && d.uri.fsPath === path)?.getText(), { ws: m.op.ws as string | undefined, moved: m.op.moved as string | undefined, skip: m.op.skip as string[] | undefined })
+              ? await blame(folder, (m.op.files as string[] | undefined) ?? [], editorText, { ws: m.op.ws as string | undefined, moved: m.op.moved as string | undefined, skip: m.op.skip as string[] | undefined })
+            : m.op.op === "vsc-sources"
+              ? { ok: true, json: { files: main ? await sources(folder, main, editorText) : [] } }
             : m.op.op === "vsc-log"
               ? await gitLog(folder, Number(m.op.skip ?? 0), Number(m.op.limit ?? 200))
             : m.op.op === "vsc-files"

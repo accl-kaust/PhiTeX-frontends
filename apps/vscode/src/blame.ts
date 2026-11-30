@@ -9,9 +9,10 @@
 import { spawn } from "node:child_process";
 import { readFile } from "node:fs/promises";
 import { isAbsolute, join } from "node:path";
-import { parsePorcelain, type BlameCommit, type BlameData, type BlameFile } from "../../../common/src/viewer/blame.ts";
+import { parsePorcelain, sourceFiles, type BlameCommit, type BlameData, type BlameFile } from "../../../common/src/viewer/blame.ts";
 import type { Commit } from "../../../common/src/viewer/commits.ts";
 import type { CoreRes } from "../../../common/src/viewer/session.ts";
+import { readProject } from "./project.ts";
 
 /** `git ARGS` in `cwd`, `input` on its standard input: its output, or why it failed. */
 export function git(cwd: string, args: string[], input?: string): Promise<{ ok: boolean; out: string; err: string }> {
@@ -95,6 +96,21 @@ export async function blame(folder: string, files: string[], open: (path: string
     now: Date.now() / 1000,
   };
   return { ok: true, json: data as never };
+}
+
+/**
+ * Blame's sources (`vsc-sources`): the main file `main` and what it inputs
+ * (the viewer's sourceFiles), each as the editor has it (`open`) else the
+ * disk, named from `folder` as the engine names them (the relay's folder:
+ * the watch's where it runs). The webview's session holds no texts with
+ * either engine, so without these Blame took its files from the pages'
+ * glyphs as they were when it was asked: asked before the pages' origins
+ * were made (the first build still streaming), it blamed no file and said
+ * "Nothing to blame yet" for good. None: `main` is not among them.
+ */
+export async function sources(folder: string, main: string, open: (path: string) => string | undefined = () => undefined): Promise<string[]> {
+  const { files } = await readProject(folder, /\.(tex|ltx|bib)$/i);
+  return main in files ? sourceFiles(main, Object.keys(files), (f) => open(join(folder, f)) ?? files[f]) : [];
 }
 
 /**

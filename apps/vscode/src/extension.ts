@@ -389,7 +389,7 @@ async function preview(ctx: vscode.ExtensionContext, root: string, log: vscode.O
   };
   const subs: vscode.Disposable[] = [
     disk,
-    relay(view, fresh, folder, () => void savePdf(session, folder, main), (s) => log.appendLine(s), tabsAt(ctx.extensionUri, view, "builtin", fresh, folder, () => void savePdf(session, folder, main), log)),
+    relay(view, fresh, folder, () => void savePdf(session, folder, main), (s) => log.appendLine(s), tabsAt(ctx.extensionUri, view, "builtin", fresh, folder, () => void savePdf(session, folder, main), log), main),
     // (Compare, View log, Clear cache: what the webview asks of this host)
     // (its core started from the editor's persisted graph, the editor's own job: the diff's first build an edit of the editor's)
     compareHost(view, { root, folder, main, files: Object.keys(project.files), binaries: project.binaries, graphs: graphKv && kvGraphs(graphKv, () => folder, GRAPH_CAP, graphOn), log: (s) => log.append(s.endsWith("\n") ? s : s + "\n") }),
@@ -826,8 +826,9 @@ async function startWatch(ext: vscode.Uri, folder: string, ed: vscode.TextEditor
   const project = await loadProject(folder);
   const names = watchRoot(folder, main, existsSync(join(folder, "phitex.toml")));
   subs.push(
-    // (the watch's names are from where it runs: the main file's folder, as latexmk -cd; changes.ts's watchRoot)
-    relay(view, link, names, () => void savePdf(link, folder, main), (s) => log.appendLine(s), tabsAt(ext, view, "watch", link, names, () => void savePdf(link, folder, main), log)),
+    // (the watch's names are from where it runs: the main file's folder, as latexmk -cd; changes.ts's watchRoot;
+    // the main file named from there too, for Blame's sources)
+    relay(view, link, names, () => void savePdf(link, folder, main), (s) => log.appendLine(s), tabsAt(ext, view, "watch", link, names, () => void savePdf(link, folder, main), log), relPath(names, join(folder, main)) ?? main),
     // (Compare, as in the Wasm engine's preview: the version from git, typeset by a core of this host's own)
     compareHost(view, { root: ext.fsPath, folder, main, files: Object.keys(project.files), binaries: project.binaries, log: (s) => log.append(s.endsWith("\n") ? s : s + "\n") }),
     { dispose: () => link.close() },
