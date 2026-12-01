@@ -2,13 +2,17 @@
 // toolbar markup) beside the download, in place of Compare's and Blame's
 // two; the popover under it is the viewer's (changes.ts), Diff and Blame as
 // one, its history Overleaf's (blame.ts, olhistory.ts). Hovering it peeks,
-// a click keeps it on.
+// a click keeps it on. While a diff is on the pages, the popover closed,
+// Changes puts its chip after the button ("Comparing v8", ✕ Stop): the
+// toolbar placed again as the group changes size (`refit`), so what gives
+// way on a narrow toolbar counts it (content-main.ts tick: tight leaves
+// ✕ Stop alone).
 
 import type { Panel } from "./common/viewer/panel.ts";
 import { CHANGES_BUTTON_CSS } from "./common/viewer/changes.ts";
 import { html } from "./dom.ts";
 
-export function changesButton(host: HTMLElement, panel: Panel): void {
+export function changesButton(host: HTMLElement, panel: Panel, refit?: () => void): void {
   if (host.querySelector("#phitex-changes") || !panel.changes) return;
   if (!document.getElementById("phitex-changes-css")) {
     const st = document.createElement("style");
@@ -16,7 +20,8 @@ export function changesButton(host: HTMLElement, panel: Panel): void {
     st.textContent = `${CHANGES_BUTTON_CSS}
 #phitex-changes { display: inline-flex; align-items: center; gap: 5px; white-space: nowrap; }
 #phitex-changes .chg-glyph { font: 600 15px ui-monospace, monospace; line-height: 1; }
-#phitex-changes.on { background: var(--toolbar-btn-hover-bg-color, rgba(127,127,127,.18)); }`;
+#phitex-changes.on { background: var(--toolbar-btn-hover-bg-color, rgba(127,127,127,.18)); }
+.btn-group:has(> #phitex-changes) { align-items: center; }`;
     document.head.append(st);
   }
   const g = document.createElement("div");
@@ -24,4 +29,6 @@ export function changesButton(host: HTMLElement, panel: Panel): void {
   g.replaceChildren(html`<button type="button" id="phitex-changes" aria-label="Changes" title="Changes: what changed between two versions, and who wrote what" aria-pressed="false" class="pdf-toolbar-btn toolbar-item btn btn-link"><span class="chg-glyph" aria-hidden="true">±</span><span class="button-content">Changes</span><span class="chg-badge" id="phitex-changes-n"></span></button>`);
   host.append(g);
   panel.changes.attach(g.querySelector<HTMLElement>("#phitex-changes")!, g.querySelector<HTMLElement>("#phitex-changes-n")!);
+  // (its chip come or gone, its count grown: the toolbar placed again at the next frame, not inside the observer)
+  if (refit && typeof ResizeObserver === "function") new ResizeObserver(() => requestAnimationFrame(refit)).observe(g);
 }

@@ -1,0 +1,239 @@
+{
+ "project": "test/scenarios/changes",
+ "history": "test/scenarios/changes.history.json",
+ "strict": true,
+ "storage": {
+  "tipsSeen": [
+   "compare",
+   "blame",
+   "changes",
+   "timing",
+   "download",
+   "clean",
+   "settings",
+   "dark"
+  ],
+  "panel": {},
+  "visits": {}
+ },
+ "name": "scrollbar",
+ "steps": [
+  {
+   "eval": "(() => { document.body.dataset.theme = 'light'; document.querySelector('phitex-preview').parentElement.classList.remove('pdf-dark-mode'); return true; })()",
+   "page": true
+  },
+  {
+   "check": "typeof mockEditor !== 'undefined' && mockEditor.text().includes('\\\\section{Results}')",
+   "page": true,
+   "what": "the editor open on main.tex",
+   "ms": 30000
+  },
+  {
+   "type": "{\\hsize=2cm \\noindent Incomprehensibilities characteristically.\\par}\n\nFiller paragraph 1, which says what a paragraph says at some length, so that it runs over a few printed lines of the page and has a margin beside it.\n\nFiller paragraph 2, which says what a paragraph says at some length, so that it runs over a few printed lines of the page and has a margin beside it.\n\nFiller paragraph 3, which says what a paragraph says at some length, so that it runs over a few printed lines of the page and has a margin beside it.\n\nFiller paragraph 4, which says what a paragraph says at some length, so that it runs over a few printed lines of the page and has a margin beside it.\n\nFiller paragraph 5, which says what a paragraph says at some length, so that it runs over a few printed lines of the page and has a margin beside it.\n\nFiller paragraph 6, which says what a paragraph says at some length, so that it runs over a few printed lines of the page and has a margin beside it.\n\nFiller paragraph 7, which says what a paragraph says at some length, so that it runs over a few printed lines of the page and has a margin beside it.\n\nFiller paragraph 8, which says what a paragraph says at some length, so that it runs over a few printed lines of the page and has a margin beside it.\n\nFiller paragraph 9, which says what a paragraph says at some length, so that it runs over a few printed lines of the page and has a margin beside it.\n\nFiller paragraph 10, which says what a paragraph says at some length, so that it runs over a few printed lines of the page and has a margin beside it.\n\nFiller paragraph 11, which says what a paragraph says at some length, so that it runs over a few printed lines of the page and has a margin beside it.\n\nFiller paragraph 12, which says what a paragraph says at some length, so that it runs over a few printed lines of the page and has a margin beside it.\n\nFiller paragraph 13, which says what a paragraph says at some length, so that it runs over a few printed lines of the page and has a margin beside it.\n\nFiller paragraph 14, which says what a paragraph says at some length, so that it runs over a few printed lines of the page and has a margin beside it.\n\nFiller paragraph 15, which says what a paragraph says at some length, so that it runs over a few printed lines of the page and has a margin beside it.\n\nFiller paragraph 16, which says what a paragraph says at some length, so that it runs over a few printed lines of the page and has a margin beside it.\n\nFiller paragraph 17, which says what a paragraph says at some length, so that it runs over a few printed lines of the page and has a margin beside it.\n\nFiller paragraph 18, which says what a paragraph says at some length, so that it runs over a few printed lines of the page and has a margin beside it.\n\nFiller paragraph 19, which says what a paragraph says at some length, so that it runs over a few printed lines of the page and has a margin beside it.\n\nFiller paragraph 20, which says what a paragraph says at some length, so that it runs over a few printed lines of the page and has a margin beside it.\n\nFiller paragraph 21, which says what a paragraph says at some length, so that it runs over a few printed lines of the page and has a margin beside it.\n\nFiller paragraph 22, which says what a paragraph says at some length, so that it runs over a few printed lines of the page and has a margin beside it.\n\nFiller paragraph 23, which says what a paragraph says at some length, so that it runs over a few printed lines of the page and has a margin beside it.\n\nFiller paragraph 24, which says what a paragraph says at some length, so that it runs over a few printed lines of the page and has a margin beside it.\n\nFiller paragraph 25, which says what a paragraph says at some length, so that it runs over a few printed lines of the page and has a margin beside it.\n\nFiller paragraph 26, which says what a paragraph says at some length, so that it runs over a few printed lines of the page and has a margin beside it.\n\nFiller paragraph 27, which says what a paragraph says at some length, so that it runs over a few printed lines of the page and has a margin beside it.\n\nFiller paragraph 28, which says what a paragraph says at some length, so that it runs over a few printed lines of the page and has a margin beside it.\n\nFiller paragraph 29, which says what a paragraph says at some length, so that it runs over a few printed lines of the page and has a margin beside it.\n\nFiller paragraph 30, which says what a paragraph says at some length, so that it runs over a few printed lines of the page and has a margin beside it.\n\nFiller paragraph 31, which says what a paragraph says at some length, so that it runs over a few printed lines of the page and has a margin beside it.\n\nFiller paragraph 32, which says what a paragraph says at some length, so that it runs over a few printed lines of the page and has a margin beside it.\n\nFiller paragraph 33, which says what a paragraph says at some length, so that it runs over a few printed lines of the page and has a margin beside it.\n\nFiller paragraph 34, which says what a paragraph says at some length, so that it runs over a few printed lines of the page and has a margin beside it.\n\nFiller paragraph 35, which says what a paragraph says at some length, so that it runs over a few printed lines of the page and has a margin beside it.\n\nFiller paragraph 36, which says what a paragraph says at some length, so that it runs over a few printed lines of the page and has a margin beside it.\n\nFiller paragraph 37, which says what a paragraph says at some length, so that it runs over a few printed lines of the page and has a margin beside it.\n\nFiller paragraph 38, which says what a paragraph says at some length, so that it runs over a few printed lines of the page and has a margin beside it.\n\nFiller paragraph 39, which says what a paragraph says at some length, so that it runs over a few printed lines of the page and has a margin beside it.\n\nFiller paragraph 40, which says what a paragraph says at some length, so that it runs over a few printed lines of the page and has a margin beside it.\n\nThen \\nosuchcommandhere here.\n\n",
+   "after": "\\section{Results}\n",
+   "keys": 0
+  },
+  {
+   "onpage": "Filler paragraph",
+   "ms": 120000
+  },
+  {
+   "idle": 1500
+  },
+  {
+   "check": "(() => { const P = document.querySelector('phitex-preview').shadowRoot; return P.querySelectorAll('#smarks i.error').length >= 1 && P.querySelectorAll('#smarks i.warning').length >= 1; })()",
+   "what": "the problems' marks in the scrollbar's track",
+   "ms": 60000
+  },
+  {
+   "check": "(() => { const P = document.querySelector('phitex-preview').shadowRoot; const s = P.querySelector('#stage'), v = P.querySelector('#vbar'), b = v.getBoundingClientRect(), th = v.querySelector('.sthumb').getBoundingClientRect(); const ms = [...P.querySelectorAll('#smarks i')]; const len = Math.max(24, (b.height * s.clientHeight) / s.scrollHeight), at = b.top + ((b.height - th.height) * s.scrollTop) / (s.scrollHeight - s.clientHeight); return [s.offsetWidth - s.clientWidth, getComputedStyle(s).scrollbarWidth, v.hidden, v.getAttribute('aria-hidden'), s.scrollHeight > s.clientHeight, ms.length >= 2, ms.every((i) => { const r = i.getBoundingClientRect(); return Math.abs(r.top + r.height / 2 - (b.top + +i.dataset.f * b.height)) <= 1 && Math.abs(r.width - b.width) <= 0.5; }), Math.abs(th.height - len) <= 1 && Math.abs(th.top - at) <= 1]; })()",
+   "what": "the browser's bar hidden, ours shown (aria-hidden), the marks in its track at their share of the scroll, the thumb by the same measure",
+   "is": [
+    0,
+    "none",
+    false,
+    "true",
+    true,
+    true,
+    true,
+    true
+   ],
+   "ms": 5000
+  },
+  {
+   "shot": "problems-light"
+  },
+  {
+   "eval": "(() => { document.body.dataset.theme = 'default'; document.querySelector('phitex-preview').parentElement.classList.add('pdf-dark-mode'); return true; })()",
+   "page": true
+  },
+  {
+   "wait": 800
+  },
+  {
+   "shot": "problems-dark"
+  },
+  {
+   "eval": "(() => { document.body.dataset.theme = 'light'; document.querySelector('phitex-preview').parentElement.classList.remove('pdf-dark-mode'); return true; })()",
+   "page": true
+  },
+  {
+   "wait": 400
+  },
+  {
+   "eval": "(() => { const P = document.querySelector('phitex-preview').shadowRoot; const s = P.querySelector('#stage'); s.scrollTop = 0; return true; })()",
+   "cs": true
+  },
+  {
+   "wait": 200
+  },
+  {
+   "eval": "(() => { const P = document.querySelector('phitex-preview').shadowRoot; const s = P.querySelector('#stage'), v = P.querySelector('#vbar'), b = v.getBoundingClientRect(), th = v.querySelector('.sthumb').getBoundingClientRect(); const ms = [...P.querySelectorAll('#smarks i')]; const len = Math.max(24, (b.height * s.clientHeight) / s.scrollHeight), at = b.top + ((b.height - th.height) * s.scrollTop) / (s.scrollHeight - s.clientHeight); const free = b.height - th.height; document.body.dataset.sbWant = String(((b.top + b.height / 2) - (th.top + th.height / 2)) * (s.scrollHeight - s.clientHeight) / free); return true; })()",
+   "cs": true
+  },
+  {
+   "dragfrom": "#vbar .sthumb",
+   "to": "#vbar",
+   "ms": 600
+  },
+  {
+   "check": "(() => { const P = document.querySelector('phitex-preview').shadowRoot; const s = P.querySelector('#stage'); return Math.abs(s.scrollTop - Number(document.body.dataset.sbWant)) <= 3 || [s.scrollTop, document.body.dataset.sbWant]; })()",
+   "what": "the thumb dragged to the track's middle: the pages scrolled by as much",
+   "ms": 3000
+  },
+  {
+   "eval": "(() => { const P = document.querySelector('phitex-preview').shadowRoot; P.querySelector('#stage').scrollTop = 0; return true; })()",
+   "cs": true
+  },
+  {
+   "wait": 300
+  },
+  {
+   "pointer": "",
+   "press": true,
+   "ms": 1200,
+   "at": "(() => { const P = document.querySelector('phitex-preview').shadowRoot; const b = P.querySelector('#vbar').getBoundingClientRect(), cs = [...P.querySelectorAll('#smarks i')].map((i) => { const r = i.getBoundingClientRect(); return r.top + r.height / 2; }); let y = b.bottom - 30; while (cs.some((c) => Math.abs(c - y) < 8)) y -= 9; return [b.left + b.width / 2, y]; })()"
+  },
+  {
+   "check": "(() => { const P = document.querySelector('phitex-preview').shadowRoot; const s = P.querySelector('#stage'), page = Math.max(s.clientHeight * 0.875, s.clientHeight - 40); return Math.abs(s.scrollTop - page) <= 2 || [s.scrollTop, page]; })()",
+   "what": "a press on the track: a page down",
+   "ms": 5000
+  },
+  {
+   "compare": 1,
+   "ms": 120000
+  },
+  {
+   "check": "globalThis.__phitexCompare.showing",
+   "is": "diff",
+   "what": "comparing: the diff's pages shown",
+   "ms": 30000
+  },
+  {
+   "click": "#chg-x"
+  },
+  {
+   "check": "(() => { const b = document.getElementById('phitex-changes'), c = b.nextElementSibling; return [c?.className, c?.hidden, /^Comparing v\\d+$/.test(c?.querySelector('.chg-chip-open')?.textContent ?? ''), c?.querySelector('.chg-chip-x')?.textContent]; })()",
+   "page": true,
+   "what": "closed with the diff on: the chip, Comparing the From version (Overleaf's vN), ✕ Stop",
+   "is": [
+    "chg-chip",
+    false,
+    true,
+    "✕ Stop"
+   ],
+   "ms": 5000
+  },
+  {
+   "check": "(() => { const P = document.querySelector('phitex-preview').shadowRoot; const s = P.querySelector('#stage'), v = P.querySelector('#vbar'), b = v.getBoundingClientRect(), th = v.querySelector('.sthumb').getBoundingClientRect(); const ms = [...P.querySelectorAll('#smarks i')]; const len = Math.max(24, (b.height * s.clientHeight) / s.scrollHeight), at = b.top + ((b.height - th.height) * s.scrollTop) / (s.scrollHeight - s.clientHeight); return [s.offsetWidth - s.clientWidth, ms.every((i) => { const r = i.getBoundingClientRect(); return Math.abs(r.top + r.height / 2 - (b.top + +i.dataset.f * b.height)) <= 1 && Math.abs(r.width - b.width) <= 0.5; })]; })()",
+   "what": "the diff's pages: the marks still at their share of the scroll",
+   "is": [
+    0,
+    true
+   ],
+   "ms": 5000
+  },
+  {
+   "eval": "(() => { const P = document.querySelector('phitex-preview').shadowRoot; const s = P.querySelector('#stage'); s.scrollTop = 0.25 * s.scrollHeight; return true; })()",
+   "cs": true
+  },
+  {
+   "wait": 500
+  },
+  {
+   "shot": "scrollbar-chip-light"
+  },
+  {
+   "eval": "(() => { document.body.dataset.theme = 'default'; document.querySelector('phitex-preview').parentElement.classList.add('pdf-dark-mode'); return true; })()",
+   "page": true
+  },
+  {
+   "wait": 800
+  },
+  {
+   "shot": "scrollbar-chip-dark"
+  },
+  {
+   "eval": "(() => { document.body.dataset.theme = 'light'; document.querySelector('phitex-preview').parentElement.classList.remove('pdf-dark-mode'); return true; })()",
+   "page": true
+  },
+  {
+   "wait": 400
+  },
+  {
+   "viewport": 2400
+  },
+  {
+   "wait": 1500
+  },
+  {
+   "check": "(() => { const o = document.querySelector('.chg-chip-open'); return o.offsetWidth > 0 && !document.getElementById('phitex-left').classList.contains('tight'); })()",
+   "page": true,
+   "what": "a wide toolbar: the chip whole, Comparing vN and ✕ Stop",
+   "ms": 5000
+  },
+  {
+   "shot": "scrollbar-chip-wide-light"
+  },
+  {
+   "eval": "(() => { document.body.dataset.theme = 'default'; document.querySelector('phitex-preview').parentElement.classList.add('pdf-dark-mode'); return true; })()",
+   "page": true
+  },
+  {
+   "wait": 800
+  },
+  {
+   "shot": "scrollbar-chip-wide-dark"
+  },
+  {
+   "eval": "(() => { document.body.dataset.theme = 'light'; document.querySelector('phitex-preview').parentElement.classList.remove('pdf-dark-mode'); return true; })()",
+   "page": true
+  },
+  {
+   "viewport": 0
+  },
+  {
+   "wait": 600
+  },
+  {
+   "click": ".chg-chip-x"
+  },
+  {
+   "check": "globalThis.__phitexCompare.showing",
+   "is": "current",
+   "what": "the chip's ✕: the current version's pages",
+   "ms": 30000
+  },
+  {
+   "check": "(() => { const b = document.getElementById('phitex-changes'), c = b.nextElementSibling; return [c.hidden, b.classList.contains('chg-comparing'), document.getElementById('phitex-changes-n').textContent]; })()",
+   "page": true,
+   "what": "the chip gone, the button no longer comparing, no count",
+   "is": [
+    true,
+    false,
+    ""
+   ],
+   "ms": 5000
+  }
+ ]
+}

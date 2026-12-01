@@ -705,7 +705,9 @@ const DOCK_CSS = `
   /* the status's slot gives up its spare room; past that the other controls give way (compact, the switch's "PDF | ⚡",
      ± Changes without its word: each decided on the status's cut, leftSpan), its time never cut */
   #phitex-left > #phitex-status { flex: 0 1 220px; min-width: 0; }
-  #phitex-left.tight #phitex-changes .button-content { display: none; }
+  #phitex-left.tight #phitex-changes .button-content, #phitex-left.tight .chg-chip-open { display: none; }
+  /* (last of all, Comparing's chip: the button, pressed and counting, still says a diff is on; Stop in its popover) */
+  #phitex-left.nochip .chg-chip { display: none !important; }
   #phitex-left.lean #phitex-clean, #phitex-left.lean #phitex-dlmore, #phitex-left.gone > #phitex-status, #phitex-controls.nozoom .dropdown:has(> #phitex-zoom) { display: none !important; }
   /* Overleaf's editor switch pads each label's inner edge more than its outer one: ours centers its text in the pill */
   #phitex-switch .toggle-switch-label > span { padding: 0 var(--spacing-05, 12px) !important; }
@@ -1157,7 +1159,7 @@ function dockInOverleaf(panel: Panel): Dock {
     };
     document.addEventListener("click", () => menu.classList.remove("show"));
     // (Changes: Diff and Blame, one popover under its own toolbar button, diffui.ts)
-    changesButton(l, panel);
+    changesButton(l, panel, () => tick());
     left.append(l);
     // (a new button, empty: the status drawn in it at once)
     statusLine.reset();
@@ -1503,6 +1505,8 @@ function dockInOverleaf(panel: Panel): Dock {
   let chgWord = 60;
   /** The status's words' width ("Built"), measured while shown. */
   let statusAll = 120, zoomW = 60, leanW = 50, dlW = 40, logsW = 36, setW = 36;
+  /** Comparing's chip's width as it is shown (✕ Stop alone once tight); none while no diff is on. */
+  let chipW = 0;
   /** What goes into ⋯ last, in this order: the download, the problems' button, the settings (classes on the pane). */
   const INTO_MORE = ["phitex-nodl", "phitex-nologs", "phitex-noset"] as const;
   /** What the toolbar needs in full, in each mode (0 until it has shown). */
@@ -1579,7 +1583,12 @@ function dockInOverleaf(panel: Panel): Dock {
       if (ours) {
         const word = chg.querySelector<HTMLElement>(".button-content");
         const st = document.getElementById("phitex-status");
-        if (!lf.classList.contains("tight") && word?.offsetWidth) chgWord = word.offsetWidth + 5;
+        const chip = chg.parentElement?.querySelector<HTMLElement>(".chg-chip");
+        // (the chip's "Comparing v8" gives way with the word (tight), its ✕ Stop last of all (nochip))
+        const open = chip?.querySelector<HTMLElement>(".chg-chip-open")?.offsetWidth ?? 0;
+        if (!lf.classList.contains("tight") && word?.offsetWidth) chgWord = word.offsetWidth + 5 + open;
+        if (!chip || chip.hidden) chipW = 0;
+        else if (!lf.classList.contains("nochip") && chip.offsetWidth) chipW = chip.offsetWidth + 4 - open;
         const lean = [document.getElementById("phitex-clean"), document.getElementById("phitex-dlmore")];
         if (!lf.classList.contains("lean") && lean.every((e) => e?.offsetWidth)) leanW = lean.reduce((n, e) => n + e!.offsetWidth, 0);
         // (the status's steps by what a build's status needs, not by what it says now)
@@ -1592,12 +1601,12 @@ function dockInOverleaf(panel: Panel): Dock {
         if (!pane.classList.contains("phitex-noset") && set?.offsetWidth) setW = set.offsetWidth + 4;
       }
       const intoMore = (pane.classList.contains("phitex-nodl") ? dlW : 0) + (pane.classList.contains("phitex-nologs") ? logsW : 0) + (pane.classList.contains("phitex-noset") ? setW : 0);
-      const given = ours ? (lf.classList.contains("lean") ? leanW : 0) + (lf.classList.contains("tight") ? chgWord : 0) + (lf.classList.contains("gone") ? statusAll : 0) + (ctl.classList.contains("nozoom") ? zoomW : 0) + intoMore : 0;
+      const given = ours ? (lf.classList.contains("lean") ? leanW : 0) + (lf.classList.contains("tight") ? chgWord : 0) + (lf.classList.contains("gone") ? statusAll : 0) + (ctl.classList.contains("nozoom") ? zoomW : 0) + (lf.classList.contains("nochip") ? chipW : 0) + intoMore : 0;
       needs[mode] = leftSpan(left) + rightSpan(right) + 16 + (sw.classList.contains("narrow") ? swFull - swNarrow : 0) + given;
       // (the switch keeps its word, "⚡ Instant", while anything else can give way: it says "PDF | ⚡" only when
       // ⚡ Instant's toolbar with everything given up still has no room, or Overleaf's alone has none. Each mode's
       // least, so flipping the switch never changes its width)
-      const least = needs.phitex ? needs.phitex - (leanW + chgWord + statusAll + zoomW + dlW + logsW + setW) : 0;
+      const least = needs.phitex ? needs.phitex - (leanW + chgWord + statusAll + zoomW + dlW + logsW + setW + chipW) : 0;
       sw.classList.toggle("narrow", Math.max(needs.pdf, least) > bar.clientWidth);
       if (ours) {
         const need = needs[mode] - (sw.classList.contains("narrow") ? swFull - swNarrow : 0);
@@ -1612,6 +1621,7 @@ function dockInOverleaf(panel: Panel): Dock {
         step(pane, INTO_MORE[0], dlW);
         step(pane, INTO_MORE[1], logsW);
         step(pane, INTO_MORE[2], setW);
+        step(lf, "nochip", chipW);
         // (the local mock only: each change of what gave way, with what decided it, for the toolbar's checks)
         if (location.hostname === "localhost") {
           const k = `${lf.className}|${ctl.className}|${sw.className}`;

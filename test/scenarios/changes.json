@@ -604,6 +604,77 @@
    ]
   },
   {
+   "check": "(() => { const b = document.getElementById('phitex-changes'), c = b.nextElementSibling, o = c?.querySelector('.chg-chip-open'), x = c?.querySelector('.chg-chip-x'); if (!c || !o || !x) return null; const br = b.getBoundingClientRect(), cr = c.getBoundingClientRect(); return [c.className, c.hidden, /^Comparing \\S+/.test(o.textContent) && o.querySelector('b').textContent.length > 0, x.textContent, cr.width > 0 && Math.abs((cr.top + cr.bottom) / 2 - (br.top + br.bottom) / 2) < 2 && cr.left >= br.right - 1, getComputedStyle(x).color, getComputedStyle(x).backgroundColor !== 'rgba(0, 0, 0, 0)']; })()",
+   "page": true,
+   "what": "closed with the diff on: the chip beside ± Changes, Comparing (the From version's name) and a filled ✕ Stop, on the toolbar's one row",
+   "is": [
+    "chg-chip",
+    false,
+    true,
+    "✕ Stop",
+    true,
+    "rgb(255, 255, 255)",
+    true
+   ],
+   "ms": 3000
+  },
+  {
+   "check": "(() => { const l = [...document.querySelectorAll('#phitex-left > *')].filter((e) => e.offsetWidth).map((e) => e.getBoundingClientRect().right), r = [...document.querySelectorAll('.toolbar-pdf-right button')].filter((e) => e.offsetWidth).map((e) => e.getBoundingClientRect().left); return Math.max(...l) <= Math.min(...r) + 1; })()",
+   "page": true,
+   "what": "the chip in: the toolbar's controls still side by side",
+   "ms": 3000
+  },
+  {
+   "check": "(() => { const P = document.querySelector('phitex-preview').shadowRoot, s = P.querySelector('#stage'), v = P.querySelector('#vbar'), b = v.getBoundingClientRect(), th = v.querySelector('.sthumb').getBoundingClientRect(); const ms = [...P.querySelectorAll('#smarks i')]; const len = Math.max(24, (b.height * s.clientHeight) / s.scrollHeight), at = b.top + ((b.height - th.height) * s.scrollTop) / (s.scrollHeight - s.clientHeight); return [s.offsetWidth - s.clientWidth, v.hidden, v.getAttribute('aria-hidden'), ms.every((i) => { const r = i.getBoundingClientRect(); return Math.abs(r.top + r.height / 2 - (b.top + +i.dataset.f * b.height)) <= 1 && Math.abs(r.width - b.width) <= 0.5; }), Math.abs(th.height - len) <= 1 && Math.abs(th.top - at) <= 1]; })()",
+   "what": "the pages' scrollbar ours, the browser's hidden: any marks in its track at their share of the scroll, the thumb by the same measure",
+   "is": [
+    0,
+    false,
+    "true",
+    true,
+    true
+   ],
+   "ms": 5000
+  },
+  {
+   "shot": "chip-light"
+  },
+  {
+   "eval": "(() => { document.body.dataset.theme = 'default'; document.querySelector('phitex-preview').parentElement.classList.add('pdf-dark-mode'); return true; })()",
+   "page": true
+  },
+  {
+   "wait": 800
+  },
+  {
+   "shot": "chip-dark"
+  },
+  {
+   "eval": "(() => { document.body.dataset.theme = 'light'; document.querySelector('phitex-preview').parentElement.classList.remove('pdf-dark-mode'); return true; })()",
+   "page": true
+  },
+  {
+   "wait": 400
+  },
+  {
+   "viewport": 1000
+  },
+  {
+   "check": "(() => { const lf = document.getElementById('phitex-left'), l = [...document.querySelectorAll('#phitex-left > *')].filter((e) => e.offsetWidth).map((e) => e.getBoundingClientRect().right), r = [...document.querySelectorAll('.toolbar-pdf-right button')].filter((e) => e.offsetWidth).map((e) => e.getBoundingClientRect().left); const c = document.querySelector('.chg-chip'), x = c.querySelector('.chg-chip-x'), b = document.getElementById('phitex-changes').getBoundingClientRect(), cr = c.getBoundingClientRect(); const shown = x.offsetWidth > 0; return Math.max(...l) <= Math.min(...r) + 1 && (shown ? Math.abs((cr.top + cr.bottom) / 2 - (b.top + b.bottom) / 2) < 2 : lf.classList.contains('nochip')) && (!lf.classList.contains('tight') || !c.querySelector('.chg-chip-open').offsetWidth) || { cls: lf.className, l: Math.max(...l), r: Math.min(...r), shown }; })()",
+   "page": true,
+   "what": "a narrow toolbar: nothing over anything, the chip on its row (tight: ✕ Stop alone; no room even so: none, the button pressed says it)",
+   "ms": 5000
+  },
+  {
+   "shot": "chip-narrow-light"
+  },
+  {
+   "viewport": 0
+  },
+  {
+   "wait": 400
+  },
+  {
    "shot": "closed-comparing-light"
   },
   {
@@ -919,6 +990,16 @@
    "ms": 10000
   },
   {
+   "check": "(() => { const P = document.querySelector('phitex-preview').shadowRoot, C = P.querySelector('#chg').shadowRoot; const s = C.querySelector('#chg-stop'), c = getComputedStyle(s), e = document.createElement('i'); e.style.color = getComputedStyle(C.querySelector('.chg-pop')).getPropertyValue('--chg-del'); C.append(e); const del = getComputedStyle(e).color; e.remove(); return [c.color, c.backgroundColor === del, Math.abs(s.getBoundingClientRect().width - C.querySelector('.cmpacts').clientWidth) <= 1, C.querySelector('.chg-chip') === null && document.querySelector('.chg-chip').hidden]; })()",
+   "what": "Stop comparing filled in the diff's deletion colour, white, the row's width; no chip while the popover is open",
+   "is": [
+    "rgb(255, 255, 255)",
+    true,
+    true,
+    true
+   ]
+  },
+  {
    "shot": "stop-light"
   },
   {
@@ -942,8 +1023,8 @@
    "viewport": 1100
   },
   {
-   "check": "(() => { const P = document.querySelector('phitex-preview').shadowRoot, C = P.querySelector('#chg').shadowRoot; const a = C.querySelector('.cmpacts'); return a.scrollWidth <= a.clientWidth + 1 && C.querySelector('#chg-stop').getBoundingClientRect().right <= C.querySelector('.cmpacts .dls').getBoundingClientRect().left; })()",
-   "what": "1100 px: Stop comparing and the downloads side by side, none cut"
+   "check": "(() => { const P = document.querySelector('phitex-preview').shadowRoot, C = P.querySelector('#chg').shadowRoot; const a = C.querySelector('.cmpacts'), s = C.querySelector('#chg-stop'), d = C.querySelector('.cmpacts .dls'); return a.scrollWidth <= a.clientWidth + 1 && Math.abs(s.getBoundingClientRect().width - a.clientWidth) <= 1 && d.getBoundingClientRect().top >= s.getBoundingClientRect().bottom && d.scrollWidth <= d.clientWidth + 1; })()",
+   "what": "1100 px: Stop comparing the row's width, the downloads under it, none cut"
   },
   {
    "shot": "stop-narrow-light"

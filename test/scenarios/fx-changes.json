@@ -59,6 +59,42 @@
    "shot": "diff-on"
   },
   {
+   "check": "(async () => { const P = document.querySelector('phitex-preview').shadowRoot, C = P.querySelector('#chg').shadowRoot; const sleep = (ms) => new Promise((r) => setTimeout(r, ms)); const s = P.querySelector('#stage'), v = P.querySelector('#vbar'), b = v.getBoundingClientRect(), th = v.querySelector('.sthumb').getBoundingClientRect(); const ms = [...P.querySelectorAll('#smarks i')]; const can = s.scrollHeight > s.clientHeight + 1; const len = Math.max(24, (b.height * s.clientHeight) / s.scrollHeight), at = b.top + ((b.height - th.height) * s.scrollTop) / Math.max(1, s.scrollHeight - s.clientHeight); const stop = C.querySelector('#chg-stop'), sc = getComputedStyle(stop); return [s.offsetWidth - s.clientWidth, getComputedStyle(s).scrollbarWidth, v.hidden === !(can || ms.length), ms.every((i) => { const r = i.getBoundingClientRect(); return Math.abs(r.top + r.height / 2 - (b.top + +i.dataset.f * b.height)) <= 1; }), !can || (Math.abs(th.height - len) <= 1 && Math.abs(th.top - at) <= 1), sc.color, sc.backgroundColor !== 'rgba(0, 0, 0, 0)' && sc.backgroundColor !== 'transparent']; })()",
+   "what": "Firefox: the browser's bar hidden (scrollbar-width none), ours by the scroll's measure; Stop comparing filled, white",
+   "is": [
+    0,
+    "none",
+    true,
+    true,
+    true,
+    "rgb(255, 255, 255)",
+    true
+   ]
+  },
+  {
+   "check": "(async () => { const P = document.querySelector('phitex-preview').shadowRoot, C = P.querySelector('#chg').shadowRoot; const sleep = (ms) => new Promise((r) => setTimeout(r, ms)); C.querySelector('#chg-x').click(); await sleep(400); const b = document.getElementById('phitex-changes'), c = b.nextElementSibling; return [C.querySelector('.chg-pop').hidden, c?.className, c?.hidden, (c?.querySelector('.chg-chip-open')?.textContent ?? '').startsWith('Comparing '), c?.querySelector('.chg-chip-x')?.textContent, getComputedStyle(c.querySelector('.chg-chip-x')).color]; })()",
+   "what": "Firefox: closed with the diff on, the chip beside \u00b1 Changes",
+   "is": [
+    true,
+    "chg-chip",
+    false,
+    true,
+    "\u2715 Stop",
+    "rgb(255, 255, 255)"
+   ]
+  },
+  {
+   "shot": "chip"
+  },
+  {
+   "check": "(async () => { const P = document.querySelector('phitex-preview').shadowRoot, C = P.querySelector('#chg').shadowRoot; const sleep = (ms) => new Promise((r) => setTimeout(r, ms)); document.querySelector('.chg-chip-open').click(); await sleep(400); return [C.querySelector('.chg-pop').hidden, document.querySelector('.chg-chip').hidden]; })()",
+   "what": "Firefox: the chip's name opens Changes, the chip gone while it is open",
+   "is": [
+    false,
+    true
+   ]
+  },
+  {
    "check": "(async () => { const P = document.querySelector('phitex-preview').shadowRoot, C = P.querySelector('#chg').shadowRoot; const sleep = (ms) => new Promise((r) => setTimeout(r, ms)); const row = (i) => C.querySelector(`.phx-commits .row[data-i=\"${i}\"]`); const at = (el) => { const r = el.getBoundingClientRect(); return { clientX: r.left + r.width / 2, clientY: r.top + r.height / 2, bubbles: true, composed: true }; }; C.querySelector('#chg-from').click(); for (let i = 0; i < 300 && C.querySelectorAll('.phx-commits .row[data-i]').length < 8; i++) await sleep(100); globalThis.__ids = [...C.querySelectorAll('.phx-commits .row[data-i]')].slice(0, 8).map((r) => r.dataset.id); row(5).dispatchEvent(new MouseEvent('click', { ...at(row(5)), detail: 1 })); await sleep(100); row(2).dispatchEvent(new PointerEvent('pointermove', at(row(2)))); await sleep(300); return [...C.querySelectorAll('.phx-commits .row.aim')].map((r) => r.dataset.i); })()",
    "what": "one end, the pointer moved: the rows between aimed",
    "is": [
