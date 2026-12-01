@@ -508,6 +508,8 @@
   {
    "check": "(() => { const P = document.querySelector('phitex-preview').shadowRoot; return [...P.querySelectorAll('.phx-ctx button')].map((b) => b.textContent); })()",
    "what": "the change's menu, the first time",
+   "//": "polled: a right-click held while its page's marks wait for the diff's build (Hide deletions just made one) opens the menu once they are in, later on a slow runner",
+   "ms": 15000,
    "is": [
     "Show in the list",
     "Go to source"
