@@ -622,6 +622,16 @@ let upFailed: (e: Error) => void = () => {};
 let isUp = false;
 const sessionUp = new Promise<void>((ok, no) => ((upNow = () => ((isUp = true), ok())), (upFailed = (e) => no(new Error(`the preview didn't start: ${e.message}`)))));
 sessionUp.catch(() => undefined);
+/**
+ * The editor tab's project read and its main file known, the core's open of
+ * it asked but not waited for: Blame's sources and texts, which need no page,
+ * wait only for this (a long first build, its pages still to come, shows who
+ * wrote what at once). Told why, as sessionUp, when the start stops before.
+ */
+let readNow: () => void = () => {};
+let readFailed: (e: Error) => void = () => {};
+const projectRead = new Promise<void>((ok, no) => ((readNow = ok), (readFailed = (e) => no(new Error(`the preview didn't start: ${e.message}`)))));
+projectRead.catch(() => undefined);
 
 /** Changes' Diff (compare.ts's runner): the real one set once the session is up (the toolbar comes first): a diff asked before waits for it. */
 let diffImpl: ChangesRunner | undefined;
@@ -1753,8 +1763,8 @@ const MOCK_EDITOR = /^\/project\/mock(\/detache[dr])?\/?$/;
       }
     : {
         ...olHistory.blame,
-        sources: async () => (await sessionUp, olHistory.blame.sources!()),
-        blame: async (names, opts) => (await sessionUp.catch(() => undefined), olHistory.blame.blame(names, opts)),
+        sources: async () => (await projectRead, olHistory.blame.sources!()),
+        blame: async (names, opts) => (await projectRead.catch(() => undefined), olHistory.blame.blame(names, opts)),
       };
   const quiet = (p: Promise<unknown>) => void p.catch(() => undefined);
   const remoteDiff: ChangesRunner = {
@@ -2109,7 +2119,7 @@ const MOCK_EDITOR = /^\/project\/mock(\/detache[dr])?\/?$/;
     "diff.download": ([w]) => diffRunner.download?.(w as "pdf" | "tex"),
     "diff.marks": ([k]) => diffRunner.marks?.(k as number) ?? [],
     "diff.source": ([n]) => diffRunner.source?.(n as number),
-    texts: async () => (await sessionUp, { main: session.main ?? null, texts: session.texts() }),
+    texts: async () => (await projectRead, { main: session.main ?? null, texts: session.texts() }),
     glyphs: async ([k]) => (await sessionUp, session.pageGlyphs(k as number)),
   });
   // (the detached tab's asks; what the session tells the panel goes there too)
@@ -2311,7 +2321,7 @@ const MOCK_EDITOR = /^\/project\/mock(\/detache[dr])?\/?$/;
   });
   try {
     devMark("connect");
-    if (contextGone()) return upFailed(new Error(GONE));
+    if (contextGone()) return readFailed(new Error(GONE)), upFailed(new Error(GONE));
     reading(panel, { h: "Starting the engine…" });
     await transport.connect((step) => reading(panel, { h: "Starting the engine…", detail: step }));
     devMark("connected");
@@ -2439,7 +2449,10 @@ const MOCK_EDITOR = /^\/project\/mock(\/detache[dr])?\/?$/;
     sink.mains?.(Object.keys(files).filter((f) => f.endsWith(".tex")), main, !(picked && picked in files));
     resyncMains = () => sink.mains?.(Object.keys(files).filter((f) => f.endsWith(".tex")), session.main);
     if (!main) throw new Error("no main .tex file found");
-    await session.setMain(main);
+    const opened = session.setMain(main);
+    // (the project's texts and its main file known: Blame works them out now, its pages mapped as they come)
+    readNow();
+    await opened;
     // (Overleaf's main document heard while the project was read, after the guess above: followed now)
     void followRoot();
     // (the editor's open file announced again: its text, unsaved edits and all, wins over the ZIP's)
@@ -2462,6 +2475,7 @@ const MOCK_EDITOR = /^\/project\/mock(\/detache[dr])?\/?$/;
     // (the step it stopped at, and why: the card, the status, the title, Copy debug info)
     const why = bootFailed(e);
     panel.error(why);
+    readFailed(new Error(why));
     upFailed(new Error(why));
   }
   }
