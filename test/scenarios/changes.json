@@ -1485,22 +1485,31 @@
    "what": "closed: Blame stays on the pages until it is turned off"
   },
   {
+   "check": "(() => { const c = [...document.querySelectorAll('.chg-chip')].find((x) => !x.hidden); return !!c && c.dataset.kind === 'blame' && /Blame/.test(c.textContent) && /Stop/.test(c.querySelector('.chg-chip-x').textContent); })()",
+   "what": "closed on Blame: its chip beside the button, Blame | ✕ Stop (on a narrow toolbar ✕ Stop alone)",
+   "ms": 3000
+  },
+  {
    "pointer": "#phitex-changes",
    "press": true,
    "ms": 800
   },
   {
-   "check": "(() => { const P = document.querySelector('phitex-preview').shadowRoot, C = P.querySelector('#chg').shadowRoot; return !C.querySelector('.chg-pop').hidden && !!C.querySelector('#chg-blame-off') && C.querySelector('.boff').innerText.includes('until you turn it off'); })()",
-   "what": "opened again: Blame says it stays, and Turn off Blame"
+   "check": "(() => { const P = document.querySelector('phitex-preview').shadowRoot, C = P.querySelector('#chg').shadowRoot; const b = C.querySelector('#chg-blame-off'); return !C.querySelector('.chg-pop').hidden && /Stop Blame/.test(b?.textContent ?? '') && getComputedStyle(b).color === 'rgb(255, 255, 255)' && document.querySelector('.chg-chip').hidden; })()",
+   "what": "opened again: Stop Blame, filled, the chip gone with the popover open"
   },
   {
    "click": "#chg-blame-off"
   },
   {
    "check": "(() => { const P = document.querySelector('phitex-preview').shadowRoot, C = P.querySelector('#chg').shadowRoot; return P.querySelectorAll('.slot .bl').length; })()",
-   "what": "Turn off Blame: no marks",
+   "what": "Stop Blame: no marks",
    "is": 0,
    "ms": 5000
+  },
+  {
+   "check": "document.querySelector('.chg-chip').hidden",
+   "what": "Stop Blame: the chip gone"
   },
   {
    "click": "#chg-x"
