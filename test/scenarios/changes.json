@@ -53,7 +53,7 @@
   {
    "check": "!!document.getElementById('phitex-changes') && !document.getElementById('phitex-blame') && !document.getElementById('phitex-compare')",
    "page": true,
-   "what": "one \u00b1 Changes button in Overleaf's toolbar"
+   "what": "one ± Changes button in Overleaf's toolbar"
   },
   {
    "check": "document.getElementById('phitex-changes').title",
@@ -67,7 +67,7 @@
   },
   {
    "check": "(() => { const P = document.querySelector('phitex-preview').shadowRoot, C = P.querySelector('#chg').shadowRoot; return C.querySelector('.chg-pop').hidden; })()",
-   "what": "hovering \u00b1 Changes opens nothing"
+   "what": "hovering ± Changes opens nothing"
   },
   {
    "check": "fetch('/project/mock/hist-count').then((r) => r.json()).then((j) => j.reads)",
@@ -159,14 +159,14 @@
   },
   {
    "check": "(() => { const P = document.querySelector('phitex-preview').shadowRoot, C = P.querySelector('#chg').shadowRoot; const l = C.querySelector('#chg-look'); return !!l && C.querySelector('.body').firstElementChild === l && l.classList.contains('folded') && l.offsetHeight === 0 && C.querySelector('#chg-gear').getAttribute('aria-expanded') === 'false' && !C.querySelector('.lookbox, .lookhead, details'); })()",
-   "what": "Diff's look at the top of the list, folded until \u2699 opens it (what is compared first), \u2699 saying so"
+   "what": "Diff's look at the top of the list, folded until ⚙ opens it (what is compared first), ⚙ saying so"
   },
   {
    "click": "#chg-start"
   },
   {
    "check": "(() => { const P = document.querySelector('phitex-preview').shadowRoot, C = P.querySelector('#chg').shadowRoot; return C.querySelector('.chg-pop').dataset.view; })()",
-   "what": "Choose a version\u2026: the picker",
+   "what": "Choose a version…: the picker",
    "is": "diff-pick"
   },
   {
@@ -192,7 +192,7 @@
    "check": "(() => { const P = document.querySelector('phitex-preview').shadowRoot, C = P.querySelector('#chg').shadowRoot; return [...C.querySelectorAll('.qb')].map((b) => b.textContent); })()",
    "what": "the quick choices",
    "is": [
-    "The last label \u00b7 Submitted v1"
+    "The last label · Submitted v1"
    ],
    "ms": 10000
   },
@@ -209,7 +209,7 @@
    "ms": 500
   },
   {
-   "check": "(() => { const P = document.querySelector('phitex-preview').shadowRoot, C = P.querySelector('#chg').shadowRoot; const g = [C.querySelector('#chg-from code')?.textContent.split(' \u00b7 ')[0], C.querySelector('#chg-to b')?.textContent, C.querySelector('.chg-pop').dataset.view].join(' '), w = [globalThis.__ids[5], 'Your edits now', 'diff-pick'].join(' '); return /^Compared with now/.test(C.querySelector('#chg-hint').textContent) && (g === w || `${g} for ${w}`); })()",
+   "check": "(() => { const P = document.querySelector('phitex-preview').shadowRoot, C = P.querySelector('#chg').shadowRoot; const g = [C.querySelector('#chg-from code')?.textContent.split(' · ')[0], C.querySelector('#chg-to b')?.textContent, C.querySelector('.chg-pop').dataset.view].join(' '), w = [globalThis.__ids[5], 'Your edits now', 'diff-pick'].join(' '); return /^Compared with now/.test(C.querySelector('#chg-hint').textContent) && (g === w || `${g} for ${w}`); })()",
    "what": "one click: that session compared with now at once, the picker open for another (the hint says so)"
   },
   {
@@ -235,7 +235,7 @@
    "ms": 800
   },
   {
-   "check": "(() => { const P = document.querySelector('phitex-preview').shadowRoot, C = P.querySelector('#chg').shadowRoot; const g = [C.querySelector('#chg-from code')?.textContent.split(' \u00b7 ')[0], C.querySelector('#chg-to code')?.textContent.split(' \u00b7 ')[0], C.querySelector('.chg-pop').dataset.view].join(' '), w = [globalThis.__ids[5], globalThis.__ids[2], 'diff'].join(' '); return g === w || `${g} for ${w}`; })()",
+   "check": "(() => { const P = document.querySelector('phitex-preview').shadowRoot, C = P.querySelector('#chg').shadowRoot; const g = [C.querySelector('#chg-from code')?.textContent.split(' · ')[0], C.querySelector('#chg-to code')?.textContent.split(' · ')[0], C.querySelector('.chg-pop').dataset.view].join(' '), w = [globalThis.__ids[5], globalThis.__ids[2], 'diff'].join(' '); return g === w || `${g} for ${w}`; })()",
    "what": "the other end: the range, the picker closed"
   },
   {
@@ -280,14 +280,14 @@
    "ms": 500
   },
   {
-   "check": "(() => { const P = document.querySelector('phitex-preview').shadowRoot, C = P.querySelector('#chg').shadowRoot; const g = [C.querySelector('#chg-from code')?.textContent.split(' \u00b7 ')[0], C.querySelector('#chg-to b')?.textContent, C.querySelector('.chg-pop').dataset.view].join(' '), w = [globalThis.__ids[4], 'Your edits now', 'diff-pick'].join(' '); return g === w || `${g} for ${w}`; })()",
+   "check": "(() => { const P = document.querySelector('phitex-preview').shadowRoot, C = P.querySelector('#chg').shadowRoot; const g = [C.querySelector('#chg-from code')?.textContent.split(' · ')[0], C.querySelector('#chg-to b')?.textContent, C.querySelector('.chg-pop').dataset.view].join(' '), w = [globalThis.__ids[4], 'Your edits now', 'diff-pick'].join(' '); return g === w || `${g} for ${w}`; })()",
    "what": "a click: that session with now"
   },
   {
    "click": "#chg-done"
   },
   {
-   "check": "(() => { const P = document.querySelector('phitex-preview').shadowRoot, C = P.querySelector('#chg').shadowRoot; const g = [C.querySelector('#chg-from code')?.textContent.split(' \u00b7 ')[0], C.querySelector('#chg-to b')?.textContent, C.querySelector('.chg-pop').dataset.view].join(' '), w = [globalThis.__ids[4], 'Your edits now', 'diff'].join(' '); return (g === w && /^\\d+ changes?$/.test(C.querySelector('.foot .count')?.textContent ?? '')) || `${g} for ${w}: ${C.querySelector('.foot .count')?.textContent}`; })()",
+   "check": "(() => { const P = document.querySelector('phitex-preview').shadowRoot, C = P.querySelector('#chg').shadowRoot; const g = [C.querySelector('#chg-from code')?.textContent.split(' · ')[0], C.querySelector('#chg-to b')?.textContent, C.querySelector('.chg-pop').dataset.view].join(' '), w = [globalThis.__ids[4], 'Your edits now', 'diff'].join(' '); return (g === w && /^\\d+ changes?$/.test(C.querySelector('.foot .count')?.textContent ?? '')) || `${g} for ${w}: ${C.querySelector('.foot .count')?.textContent}`; })()",
    "what": "Done compares what the list shows: that session with now, its changes counted, the list back",
    "ms": 120000
   },
@@ -300,7 +300,7 @@
    "ms": 800
   },
   {
-   "check": "(() => { const P = document.querySelector('phitex-preview').shadowRoot, C = P.querySelector('#chg').shadowRoot; const g = [C.querySelector('#chg-from code')?.textContent.split(' \u00b7 ')[0], C.querySelector('#chg-to code')?.textContent.split(' \u00b7 ')[0], C.querySelector('.chg-pop').dataset.view].join(' '), w = [globalThis.__ids[4], globalThis.__ids[3], 'diff-pick'].join(' '); return g === w || `${g} for ${w}`; })()",
+   "check": "(() => { const P = document.querySelector('phitex-preview').shadowRoot, C = P.querySelector('#chg').shadowRoot; const g = [C.querySelector('#chg-from code')?.textContent.split(' · ')[0], C.querySelector('#chg-to code')?.textContent.split(' · ')[0], C.querySelector('.chg-pop').dataset.view].join(' '), w = [globalThis.__ids[4], globalThis.__ids[3], 'diff-pick'].join(' '); return g === w || `${g} for ${w}`; })()",
    "what": "a double-click: that session's own changes, the picker staying"
   },
   {
@@ -310,7 +310,7 @@
    "ms": 800
   },
   {
-   "check": "(() => { const P = document.querySelector('phitex-preview').shadowRoot, C = P.querySelector('#chg').shadowRoot; const g = [C.querySelector('#chg-from code')?.textContent.split(' \u00b7 ')[0], C.querySelector('#chg-to code')?.textContent.split(' \u00b7 ')[0], C.querySelector('.chg-pop').dataset.view].join(' '), w = [globalThis.__ids[4], globalThis.__ids[1], 'diff'].join(' '); return g === w || `${g} for ${w}`; })()",
+   "check": "(() => { const P = document.querySelector('phitex-preview').shadowRoot, C = P.querySelector('#chg').shadowRoot; const g = [C.querySelector('#chg-from code')?.textContent.split(' · ')[0], C.querySelector('#chg-to code')?.textContent.split(' · ')[0], C.querySelector('.chg-pop').dataset.view].join(' '), w = [globalThis.__ids[4], globalThis.__ids[1], 'diff'].join(' '); return g === w || `${g} for ${w}`; })()",
    "what": "shift-click sets To: the range, closed"
   },
   {
@@ -323,14 +323,14 @@
    "ms": 800
   },
   {
-   "check": "(() => { const P = document.querySelector('phitex-preview').shadowRoot, C = P.querySelector('#chg').shadowRoot; const g = [C.querySelector('#chg-from code')?.textContent.split(' \u00b7 ')[0], C.querySelector('#chg-to code')?.textContent.split(' \u00b7 ')[0], C.querySelector('.chg-pop').dataset.view].join(' '), w = [globalThis.__ids[6], globalThis.__ids[2], 'diff'].join(' '); return g === w || `${g} for ${w}`; })()",
+   "check": "(() => { const P = document.querySelector('phitex-preview').shadowRoot, C = P.querySelector('#chg').shadowRoot; const g = [C.querySelector('#chg-from code')?.textContent.split(' · ')[0], C.querySelector('#chg-to code')?.textContent.split(' · ')[0], C.querySelector('.chg-pop').dataset.view].join(' '), w = [globalThis.__ids[6], globalThis.__ids[2], 'diff'].join(' '); return g === w || `${g} for ${w}`; })()",
    "what": "a drag: the range"
   },
   {
    "click": "#chg-to"
   },
   {
-   "check": "(() => { const P = document.querySelector('phitex-preview').shadowRoot, C = P.querySelector('#chg').shadowRoot; return /^Compared with now/.test(C.querySelector('#chg-hint').textContent) && C.querySelector('#chg-from code')?.textContent.split(' \u00b7 ')[0] === globalThis.__ids[6]; })()",
+   "check": "(() => { const P = document.querySelector('phitex-preview').shadowRoot, C = P.querySelector('#chg').shadowRoot; return /^Compared with now/.test(C.querySelector('#chg-hint').textContent) && C.querySelector('#chg-from code')?.textContent.split(' · ')[0] === globalThis.__ids[6]; })()",
    "what": "opened from To: From is the first end already, the next click its other end"
   },
   {
@@ -339,7 +339,7 @@
    "ms": 800
   },
   {
-   "check": "(() => { const P = document.querySelector('phitex-preview').shadowRoot, C = P.querySelector('#chg').shadowRoot; const g = [C.querySelector('#chg-from code')?.textContent.split(' \u00b7 ')[0], C.querySelector('#chg-to code')?.textContent.split(' \u00b7 ')[0], C.querySelector('.chg-pop').dataset.view].join(' '), w = [globalThis.__ids[6], globalThis.__ids[0], 'diff'].join(' '); return g === w || `${g} for ${w}`; })()",
+   "check": "(() => { const P = document.querySelector('phitex-preview').shadowRoot, C = P.querySelector('#chg').shadowRoot; const g = [C.querySelector('#chg-from code')?.textContent.split(' · ')[0], C.querySelector('#chg-to code')?.textContent.split(' · ')[0], C.querySelector('.chg-pop').dataset.view].join(' '), w = [globalThis.__ids[6], globalThis.__ids[0], 'diff'].join(' '); return g === w || `${g} for ${w}`; })()",
    "what": "the click sets To"
   },
   {
@@ -351,7 +351,7 @@
    "vk": 27
   },
   {
-   "check": "(() => { const P = document.querySelector('phitex-preview').shadowRoot, C = P.querySelector('#chg').shadowRoot; const g = [C.querySelector('#chg-from code')?.textContent.split(' \u00b7 ')[0], C.querySelector('#chg-to code')?.textContent.split(' \u00b7 ')[0], C.querySelector('.chg-pop').dataset.view].join(' '), w = [globalThis.__ids[6], globalThis.__ids[0], 'diff'].join(' '); return g === w || `${g} for ${w}`; })()",
+   "check": "(() => { const P = document.querySelector('phitex-preview').shadowRoot, C = P.querySelector('#chg').shadowRoot; const g = [C.querySelector('#chg-from code')?.textContent.split(' · ')[0], C.querySelector('#chg-to code')?.textContent.split(' · ')[0], C.querySelector('.chg-pop').dataset.view].join(' '), w = [globalThis.__ids[6], globalThis.__ids[0], 'diff'].join(' '); return g === w || `${g} for ${w}`; })()",
    "what": "Esc closes the picker, nothing changed"
   },
   {
@@ -384,7 +384,7 @@
    "what": "Diff: the badge is the diff's changes, as its button's title says"
   },
   {
-   "check": "(() => { const P = document.querySelector('phitex-preview').shadowRoot, C = P.querySelector('#chg').shadowRoot; const st = document.getElementById('phitex-status'); const sp = [...st.children].filter((e) => e.offsetWidth); return st.scrollWidth <= st.clientWidth + 1 && sp.every((e) => e.scrollWidth <= e.clientWidth + 1) && /^Built.*\u00b7 [\\d.,]+ (ms|s)$/.test(st.textContent.trim()) || st.textContent; })()",
+   "check": "(() => { const P = document.querySelector('phitex-preview').shadowRoot, C = P.querySelector('#chg').shadowRoot; const st = document.getElementById('phitex-status'); const sp = [...st.children].filter((e) => e.offsetWidth); return st.scrollWidth <= st.clientWidth + 1 && sp.every((e) => e.scrollWidth <= e.clientWidth + 1) && /^Built.*· [\\d.,]+ (ms|s)$/.test(st.textContent.trim()) || st.textContent; })()",
    "what": "the toolbar's status whole, its time never cut (1600 px, the badge showing)",
    "ms": 15000
   },
@@ -394,7 +394,7 @@
   },
   {
    "check": "(() => { const P = document.querySelector('phitex-preview').shadowRoot, C = P.querySelector('#chg').shadowRoot; const lf = document.getElementById('phitex-left'), st = document.getElementById('phitex-status'); if (!lf.classList.contains('tight')) return document.querySelector('#phitex-changes .button-content').offsetWidth > 0; lf.classList.remove('tight'); const l = [...document.querySelectorAll('.toolbar-pdf-left > *, #phitex-left > *')].filter((e) => e.offsetWidth).map((e) => e.getBoundingClientRect().right), r = [...document.querySelectorAll('.toolbar-pdf-right button')].filter((e) => e.offsetWidth).map((e) => e.getBoundingClientRect().left); const room = Math.min(...r) - Math.max(...l) + st.clientWidth - Number(st.dataset.need); lf.classList.add('tight'); return room < 24 || { room }; })()",
-   "what": "1600 px, Overleaf's split: \u00b1 Changes drops its word only when, with it, the bar would have less than its 24 px of air (the status at the one width it keeps, in the runner's own fonts)"
+   "what": "1600 px, Overleaf's split: ± Changes drops its word only when, with it, the bar would have less than its 24 px of air (the status at the one width it keeps, in the runner's own fonts)"
   },
   {
    "shot": "toolbar-1600-light"
@@ -405,7 +405,7 @@
    "ms": 30000
   },
   {
-   "check": "(() => { const P = document.querySelector('phitex-preview').shadowRoot, C = P.querySelector('#chg').shadowRoot; return [...C.querySelectorAll('.citem small')].filter((s) => /(Ali Rahman|Lina Chen|Mary Okafor) \u00b7 .* \u00b7 v\\d+/.test(s.textContent)).length > 0; })()",
+   "check": "(() => { const P = document.querySelector('phitex-preview').shadowRoot, C = P.querySelector('#chg').shadowRoot; return [...C.querySelectorAll('.citem small')].filter((s) => /(Ali Rahman|Lina Chen|Mary Okafor) · .* · v\\d+/.test(s.textContent)).length > 0; })()",
    "what": "each with its writer, when and version",
    "ms": 60000
   },
@@ -498,6 +498,18 @@
    "shot": "diff-on-light"
   },
   {
+   "//": "the popover closed first (Esc: the diff stays on the pages): open, under its button, it covers the pages' middle, where the change is on CI's 1600 px window, and a press there is the popover's",
+   "key": "Escape",
+   "code": "Escape",
+   "vk": 27,
+   "ms": 400
+  },
+  {
+   "check": "!!(() => { const P = document.querySelector('phitex-preview').shadowRoot; for (const x of P.querySelectorAll('.slot .phx-text text')) { const k = x.textContent.indexOf('sentence typed'); if (k < 0 || !x.firstChild) continue; x.scrollIntoView({ block: 'center' }); const r = document.createRange(); r.setStart(x.firstChild, k); r.setEnd(x.firstChild, k + 8); const b = r.getBoundingClientRect(); if (b.width) return [b.left + b.width / 2, b.top + b.height / 2]; } return null; })()",
+   "what": "the pages' text in again: the change to right-click on it",
+   "ms": 30000
+  },
+  {
    "what": "the first right-click on a change, the default look (no card on a move, so nothing asked its page's marks before): its menu at once, the page's marks known before a press can land",
    "pointer": "",
    "at": "(() => { const P = document.querySelector('phitex-preview').shadowRoot; for (const x of P.querySelectorAll('.slot .phx-text text')) { const k = x.textContent.indexOf('sentence typed'); if (k < 0 || !x.firstChild) continue; x.scrollIntoView({ block: 'center' }); const r = document.createRange(); r.setStart(x.firstChild, k); r.setEnd(x.firstChild, k + 8); const b = r.getBoundingClientRect(); if (b.width) return [b.left + b.width / 2, b.top + b.height / 2]; } return null; })()",
@@ -532,7 +544,7 @@
   },
   {
    "check": "(() => { const P = document.querySelector('phitex-preview').shadowRoot, C = P.querySelector('#chg').shadowRoot; return C.querySelector('.body').scrollTop === 0 && C.querySelector('#chg-look').classList.contains('mark') && C.querySelectorAll('.citem').length > 0 && C.querySelector('.chg-pop').dataset.view === 'diff'; })()",
-   "what": "\u2699: the look at the top of the list, marked, the list still there",
+   "what": "⚙: the look at the top of the list, marked, the list still there",
    "ms": 3000
   },
   {
@@ -595,13 +607,13 @@
    "shot": "closed-comparing-light"
   },
   {
-   "check": "!!(() => { const P = document.querySelector('phitex-preview').shadowRoot; for (const x of P.querySelectorAll('.slot .phx-text text')) { const k = x.textContent.indexOf('\u2227'); if (k < 0 || !x.firstChild) continue; x.scrollIntoView({ block: 'center' }); const r = document.createRange(); r.setStart(x.firstChild, k); r.setEnd(x.firstChild, k + 1); const b = r.getBoundingClientRect(); if (b.width) return [b.left + b.width / 2, b.top + b.height / 2]; } return null; })()",
+   "check": "!!(() => { const P = document.querySelector('phitex-preview').shadowRoot; for (const x of P.querySelectorAll('.slot .phx-text text')) { const k = x.textContent.indexOf('∧'); if (k < 0 || !x.firstChild) continue; x.scrollIntoView({ block: 'center' }); const r = document.createRange(); r.setStart(x.firstChild, k); r.setEnd(x.firstChild, k + 1); const b = r.getBoundingClientRect(); if (b.width) return [b.left + b.width / 2, b.top + b.height / 2]; } return null; })()",
    "what": "the pages' text in: a caret among it",
    "ms": 30000
   },
   {
    "pointer": "",
-   "at": "(() => { const P = document.querySelector('phitex-preview').shadowRoot; for (const x of P.querySelectorAll('.slot .phx-text text')) { const k = x.textContent.indexOf('\u2227'); if (k < 0 || !x.firstChild) continue; x.scrollIntoView({ block: 'center' }); const r = document.createRange(); r.setStart(x.firstChild, k); r.setEnd(x.firstChild, k + 1); const b = r.getBoundingClientRect(); if (b.width) return [b.left + b.width / 2, b.top + b.height / 2]; } return null; })()",
+   "at": "(() => { const P = document.querySelector('phitex-preview').shadowRoot; for (const x of P.querySelectorAll('.slot .phx-text text')) { const k = x.textContent.indexOf('∧'); if (k < 0 || !x.firstChild) continue; x.scrollIntoView({ block: 'center' }); const r = document.createRange(); r.setStart(x.firstChild, k); r.setEnd(x.firstChild, k + 1); const b = r.getBoundingClientRect(); if (b.width) return [b.left + b.width / 2, b.top + b.height / 2]; } return null; })()",
    "ms": 900
   },
   {
@@ -614,7 +626,7 @@
   },
   {
    "pointer": "",
-   "at": "(() => { const P = document.querySelector('phitex-preview').shadowRoot; for (const x of P.querySelectorAll('.slot .phx-text text')) { const k = x.textContent.indexOf('\u2227'); if (k < 0 || !x.firstChild) continue; x.scrollIntoView({ block: 'center' }); const r = document.createRange(); r.setStart(x.firstChild, k); r.setEnd(x.firstChild, k + 1); const b = r.getBoundingClientRect(); if (b.width) return [b.left + b.width / 2, b.top + b.height / 2]; } return null; })()",
+   "at": "(() => { const P = document.querySelector('phitex-preview').shadowRoot; for (const x of P.querySelectorAll('.slot .phx-text text')) { const k = x.textContent.indexOf('∧'); if (k < 0 || !x.firstChild) continue; x.scrollIntoView({ block: 'center' }); const r = document.createRange(); r.setStart(x.firstChild, k); r.setEnd(x.firstChild, k + 1); const b = r.getBoundingClientRect(); if (b.width) return [b.left + b.width / 2, b.top + b.height / 2]; } return null; })()",
    "press": true,
    "ms": 400
   },
@@ -639,7 +651,7 @@
   },
   {
    "pointer": "",
-   "at": "(() => { const P = document.querySelector('phitex-preview').shadowRoot; for (const x of P.querySelectorAll('.slot .phx-text text')) { const k = x.textContent.indexOf('\u2227'); if (k < 0 || !x.firstChild) continue; x.scrollIntoView({ block: 'center' }); const r = document.createRange(); r.setStart(x.firstChild, k); r.setEnd(x.firstChild, k + 1); const b = r.getBoundingClientRect(); if (b.width) return [b.left + b.width / 2, b.top + b.height / 2]; } return null; })()",
+   "at": "(() => { const P = document.querySelector('phitex-preview').shadowRoot; for (const x of P.querySelectorAll('.slot .phx-text text')) { const k = x.textContent.indexOf('∧'); if (k < 0 || !x.firstChild) continue; x.scrollIntoView({ block: 'center' }); const r = document.createRange(); r.setStart(x.firstChild, k); r.setEnd(x.firstChild, k + 1); const b = r.getBoundingClientRect(); if (b.width) return [b.left + b.width / 2, b.top + b.height / 2]; } return null; })()",
    "press": true,
    "right": true,
    "ms": 600
@@ -666,7 +678,7 @@
   },
   {
    "pointer": "",
-   "at": "(() => { const P = document.querySelector('phitex-preview').shadowRoot; for (const x of P.querySelectorAll('.slot .phx-text text')) { const k = x.textContent.indexOf('\u2227'); if (k < 0 || !x.firstChild) continue; x.scrollIntoView({ block: 'center' }); const r = document.createRange(); r.setStart(x.firstChild, k); r.setEnd(x.firstChild, k + 1); const b = r.getBoundingClientRect(); if (b.width) return [b.left + b.width / 2, b.top + b.height / 2]; } return null; })()",
+   "at": "(() => { const P = document.querySelector('phitex-preview').shadowRoot; for (const x of P.querySelectorAll('.slot .phx-text text')) { const k = x.textContent.indexOf('∧'); if (k < 0 || !x.firstChild) continue; x.scrollIntoView({ block: 'center' }); const r = document.createRange(); r.setStart(x.firstChild, k); r.setEnd(x.firstChild, k + 1); const b = r.getBoundingClientRect(); if (b.width) return [b.left + b.width / 2, b.top + b.height / 2]; } return null; })()",
    "press": true,
    "right": true,
    "ms": 600
@@ -795,7 +807,7 @@
    ]
   },
   {
-   "check": "(() => { const P = document.querySelector('phitex-preview').shadowRoot, C = P.querySelector('#chg').shadowRoot; return /\u00b7 [\\d,]+ words$/.test(C.querySelector('.sec h3 span').textContent); })()",
+   "check": "(() => { const P = document.querySelector('phitex-preview').shadowRoot, C = P.querySelector('#chg').shadowRoot; return /· [\\d,]+ words$/.test(C.querySelector('.sec h3 span').textContent); })()",
    "what": "counted in the sources' words (Word detail), not the pages' lines"
   },
   {
@@ -884,7 +896,7 @@
    "is": "diff"
   },
   {
-   "check": "(() => { const P = document.querySelector('phitex-preview').shadowRoot, C = P.querySelector('#chg').shadowRoot; return C.querySelector('#chg-to code')?.textContent.split(' \u00b7 ')[0] === globalThis.__card; })()",
+   "check": "(() => { const P = document.querySelector('phitex-preview').shadowRoot, C = P.querySelector('#chg').shadowRoot; return C.querySelector('#chg-to code')?.textContent.split(' · ')[0] === globalThis.__card; })()",
    "what": "To that version"
   },
   {
@@ -894,9 +906,9 @@
   },
   {
    "check": "(() => { const P = document.querySelector('phitex-preview').shadowRoot, C = P.querySelector('#chg').shadowRoot; return [C.querySelector('#chg-stop')?.textContent, [...C.querySelectorAll('.cmpacts [data-dl]')].map((b) => b.textContent), C.querySelectorAll('.lookbox [data-dl]').length, C.querySelector('#chg-stop').offsetWidth > 0]; })()",
-   "what": "Stop comparing and the downloads under From \u2192 To, not in Diff's look",
+   "what": "Stop comparing and the downloads under From → To, not in Diff's look",
    "is": [
-    "\u2715 Stop comparing",
+    "✕ Stop comparing",
     [
      "PDF",
      "diff.tex"
@@ -1129,7 +1141,7 @@
    "vk": 27
   },
   {
-   "check": "(() => { const P = document.querySelector('phitex-preview').shadowRoot, C = P.querySelector('#chg').shadowRoot; return /\u00b7 [\\d,]+ lines$/.test(C.querySelector('.sec h3 span').textContent); })()",
+   "check": "(() => { const P = document.querySelector('phitex-preview').shadowRoot, C = P.querySelector('#chg').shadowRoot; return /· [\\d,]+ lines$/.test(C.querySelector('.sec h3 span').textContent); })()",
    "what": "Line detail: counted in lines",
    "ms": 30000
   },
@@ -1163,7 +1175,7 @@
    "what": "(a version skipped from its row)"
   },
   {
-   "check": "(() => { const P = document.querySelector('phitex-preview').shadowRoot, C = P.querySelector('#chg').shadowRoot; const r = [...C.querySelectorAll('.crw')].find((r) => r.querySelector('.s')?.textContent === globalThis.__skip); return !!r && r.classList.contains('skipped') && r.querySelector('.skipb').getAttribute('aria-pressed') === 'true' && r.querySelector('.ct').textContent === '\u2013'; })()",
+   "check": "(() => { const P = document.querySelector('phitex-preview').shadowRoot, C = P.querySelector('#chg').shadowRoot; const r = [...C.querySelectorAll('.crw')].find((r) => r.querySelector('.s')?.textContent === globalThis.__skip); return !!r && r.classList.contains('skipped') && r.querySelector('.skipb').getAttribute('aria-pressed') === 'true' && r.querySelector('.ct').textContent === '–'; })()",
    "what": "a version skipped: none of the lines are its, its row stays, said skipped",
    "ms": 60000
   },
@@ -1284,7 +1296,7 @@
   },
   {
    "check": "(() => { const P = document.querySelector('phitex-preview').shadowRoot, C = P.querySelector('#chg').shadowRoot; const pop = C.querySelector('.chg-pop').getBoundingClientRect(), h = C.querySelector('.ttl h2').getBoundingClientRect(), g = C.querySelector('#chg-gear').getBoundingClientRect(), x = C.querySelector('#chg-x').getBoundingClientRect(); return !C.querySelector('#chg-fold') && !C.querySelector('.chg-pop.folded') && Math.abs((h.left + h.right) / 2 - (pop.left + pop.right) / 2) < 2 && g.left > h.right && x.left > g.right && pop.right - x.right < 16 || [h.left, h.right, pop.left, pop.right]; })()",
-   "what": "the title row: the title centred, \u2699 and \u2715 at the right, no fold"
+   "what": "the title row: the title centred, ⚙ and ✕ at the right, no fold"
   },
   {
    "shot": "title-light"
@@ -1316,7 +1328,7 @@
   },
   {
    "check": "(() => { const P = document.querySelector('phitex-preview').shadowRoot, C = P.querySelector('#chg').shadowRoot; const l = [...document.querySelectorAll('#phitex-left > *')].filter((e) => e.offsetWidth).map((e) => e.getBoundingClientRect().right), r = [...document.querySelectorAll('.toolbar-pdf-right button')].filter((e) => e.offsetWidth).map((e) => e.getBoundingClientRect().left); const t = document.querySelector('#phitex-status .phitex-st-more'); return Math.max(...l) <= Math.min(...r) + 1 && (!t.offsetWidth || t.scrollWidth <= t.clientWidth + 1) && !!document.getElementById('phitex-changes').offsetWidth; })()",
-   "what": "a narrow pane: the toolbar's controls side by side, never over each other; the status's time whole, \u00b1 Changes there",
+   "what": "a narrow pane: the toolbar's controls side by side, never over each other; the status's time whole, ± Changes there",
    "ms": 5000
   },
   {
@@ -1379,7 +1391,7 @@
   },
   {
    "check": "(() => { const P = document.querySelector('phitex-preview').shadowRoot, C = P.querySelector('#chg').shadowRoot; return C.querySelector('.chg-pop').hidden; })()",
-   "what": "\u2715 closes it"
+   "what": "✕ closes it"
   },
   {
    "check": "document.getElementById('phitex-changes').getAttribute('aria-pressed')",
