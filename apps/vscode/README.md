@@ -7,10 +7,6 @@ PhiTeX is a TeX engine that rebuilds incrementally. An edit re-runs only
 what it changed, so ordinary text and headings reach the page in a few
 milliseconds.
 
-PhiTeX 1.0's PDF is the one `pdflatex` makes, byte for byte, and the
-tests check that after every edit. If you ever find a difference, it's a
-bug: please report it.
-
 ![The preview beside the source: a paper with equations, references and a bibliography, typeset as you type](media/screenshot-preview.png)
 
 ## Getting started
