@@ -59,7 +59,7 @@
    "check": "document.getElementById('phitex-changes').title",
    "page": true,
    "what": "its title says what it does",
-   "is": "Changes: what changed between two versions, and who wrote what"
+   "is": "Changes: see what changed between two versions and who wrote what"
   },
   {
    "pointer": "#phitex-changes",
@@ -257,7 +257,7 @@
    "ms": 400
   },
   {
-   "check": "(() => { const P = document.querySelector('phitex-preview').shadowRoot, C = P.querySelector('#chg').shadowRoot; return /^Click a version to compare it with now/.test(C.querySelector('#chg-hint').textContent) && C.querySelector('.chg-pop').dataset.view === 'diff-pick'; })()",
+   "check": "(() => { const P = document.querySelector('phitex-preview').shadowRoot, C = P.querySelector('#chg').shadowRoot; return /^Click a version to compare it with the current version/.test(C.querySelector('#chg-hint').textContent) && C.querySelector('.chg-pop').dataset.view === 'diff-pick'; })()",
    "what": "the same again cancels: the hint asks for a first click again, the picker stays"
   },
   {
@@ -271,7 +271,7 @@
    "vk": 27
   },
   {
-   "check": "(() => { const P = document.querySelector('phitex-preview').shadowRoot, C = P.querySelector('#chg').shadowRoot; return /^Click a version to compare it with now/.test(C.querySelector('#chg-hint').textContent) && C.querySelector('.chg-pop').dataset.view === 'diff-pick'; })()",
+   "check": "(() => { const P = document.querySelector('phitex-preview').shadowRoot, C = P.querySelector('#chg').shadowRoot; return /^Click a version to compare it with the current version/.test(C.querySelector('#chg-hint').textContent) && C.querySelector('.chg-pop').dataset.view === 'diff-pick'; })()",
    "what": "Esc lets go of the first end, the picker stays"
   },
   {
@@ -380,7 +380,7 @@
    "ms": 120000
   },
   {
-   "check": "(() => { const P = document.querySelector('phitex-preview').shadowRoot, C = P.querySelector('#chg').shadowRoot; const b = document.getElementById('phitex-changes-n'), n = C.querySelector('.foot .count').textContent.match(/^(\\d+) change/)?.[1]; return b.textContent === n && /The number: \\d+ changes? in the diff shown/.test(document.getElementById('phitex-changes').title); })()",
+   "check": "(() => { const P = document.querySelector('phitex-preview').shadowRoot, C = P.querySelector('#chg').shadowRoot; const b = document.getElementById('phitex-changes-n'), n = C.querySelector('.foot .count').textContent.match(/^(\\d+) change/)?.[1]; return b.textContent === n && /\\(\\d+ changes? in this diff\\)/.test(document.getElementById('phitex-changes').title); })()",
    "what": "Diff: the badge is the diff's changes, as its button's title says"
   },
   {
