@@ -26,7 +26,7 @@
     { "what": "and the status text says the start stopped", "check": "document.getElementById('phitex-status').classList.contains('err')" },
     { "shot": "worker-script" },
     { "start": { "zip": "fail" }, "until": "/^Waiting for Overleaf/.test(document.querySelector('phitex-preview')?.shadowRoot?.querySelector('#empty:not([hidden]) .card')?.textContent ?? '')" },
-    { "what": "the download refused: the start waits for Overleaf (since 0f5d1e7), saying its answer, and its errors keep the 500", "check": "__phitexBoot().then((b) => document.querySelector('phitex-preview').shadowRoot.querySelector('#empty .card').textContent.includes('it answered 500') && b.errors.some((e) => /download failed: 500/.test(e)))" },
+    { "what": "the download refused: the start waits for Overleaf (since 0f5d1e7), saying its answer, and its errors keep the 500", "check": "__phitexBoot().then((b) => document.querySelector('phitex-preview').shadowRoot.querySelector('#empty .card').textContent.includes('status 500') && b.errors.some((e) => /download failed: 500/.test(e)))" },
     { "start": { "zip": "cut" }, "until": "/Overleaf \\(.* of .*\\) failed/.test(document.querySelector('phitex-preview')?.shadowRoot?.querySelector('#empty:not([hidden]) .card')?.textContent ?? '')" },
     { "what": "the download cut off: the step, how far it got, and why", "check": "/Downloading the project from Overleaf \\(.* of .*\\) failed: /.test(document.querySelector('phitex-preview').shadowRoot.querySelector('#empty .card').textContent)" },
     { "start": { "zip": "hang" }, "until": "__phitexBoot().then((b) => /^Downloading the project from Overleaf… \\(.* of .*\\)$/.test(b.stage))" },

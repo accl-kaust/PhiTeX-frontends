@@ -882,7 +882,7 @@
    "what": "counted in the sources' words (Word detail), not the pages' lines"
   },
   {
-   "check": "(() => { const P = document.querySelector('phitex-preview').shadowRoot, C = P.querySelector('#chg').shadowRoot; return [document.getElementById('phitex-changes-n').textContent, /The number: 3 people wrote this version/.test(document.getElementById('phitex-changes').title)]; })()",
+   "check": "(() => { const P = document.querySelector('phitex-preview').shadowRoot, C = P.querySelector('#chg').shadowRoot; return [document.getElementById('phitex-changes-n').textContent, /\\(3 people wrote this version\\)/.test(document.getElementById('phitex-changes').title)]; })()",
    "what": "Blame: the badge is the people who wrote this version (not \"not saved\"), as the title says",
    "is": [
     "3",

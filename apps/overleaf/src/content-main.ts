@@ -1312,7 +1312,6 @@ function dockInOverleaf(panel: Panel): Dock {
   // (a body: text with a few inline tags (rich), or a function making its markup, a demo in it)
   const TIPS: { id: string; at: () => Element | null; title: string; body: string | (() => Node); since?: string }[] = [
     { id: "changes", at: () => document.getElementById("phitex-changes"), since: "1.0.4", title: "Changes", body: () => html`Click <b>± Changes</b> to see what changed since any version in the project's history, marked on the page. Switch to <b>Blame</b> to see who wrote each line, based on Overleaf's history. Click the button again to close it.<div class="phitex-cmp-demo" aria-hidden="true">The results are <span class="del">good</span><span class="add">&nbsp;excellent</span>.<span class="ver"><i class="v0">Submitted v1</i><i class="v1">Submitted v1 → Your edits now</i></span><span class="tag">‹ 1 / 1 ›</span></div>` },
-    { id: "timing", at: () => document.getElementById("phitex-status"), title: "How long it took", body: "Shows how long the last build took and how long a keystroke takes to reach the page. Click it for details." },
     { id: "download", at: () => document.getElementById("phitex-dlgroup"), title: "Download or print what you see", body: "This downloads the <b>⚡ Instant</b> PDF as <code>…-instant.pdf</code>. Use the <b>▾</b> menu to print it or to download Overleaf's compiled PDF." },
     { id: "clean", at: () => document.getElementById("phitex-clean"), title: "Clean rebuild", body: "PhiTeX already builds as you type. This button reads the project again and builds it from scratch." },
     { id: "settings", at: () => document.getElementById("phitex-settings"), title: "Settings", body: "Choose the main file, the highlight that follows your cursor, page colours and more. Everything runs in your browser, and nothing leaves it." },
@@ -1370,7 +1369,7 @@ function dockInOverleaf(panel: Panel): Dock {
    */
   const STEPS: { at: () => Element | null; title: string; body: string }[] = [
     { at: () => document.getElementById("phitex-switch"), title: "Two previews, one click", body: "<b>PDF</b> is Overleaf's compiler, as always. <b>⚡ Instant</b> is the live preview from the unofficial PhiTeX extension, which is not part of Overleaf. Switch at any time, or press <kbd>Alt</kbd>+<kbd>Shift</kbd>+<kbd>P</kbd>." },
-    { at: () => [document.getElementById("phitex-status"), document.getElementById("phitex-left")].find((e) => onScreen(e)) ?? null, title: "Type and watch", body: "Edit anything in the editor and the page updates as you type, usually within a few milliseconds. The status here shows how fast. No need to recompile." },
+    { at: () => [document.getElementById("phitex-status"), document.getElementById("phitex-left")].find((e) => onScreen(e)) ?? null, title: "Type and watch", body: "Edit anything in the editor and the page updates as you type, usually within a few milliseconds. No need to recompile. Click the status to see how long the last build and your last keystroke took." },
     { at: () => document.getElementById("phitex-logs"), title: "Errors and warnings", body: "The number shows how many errors and warnings there are. Click one to jump to its line." },
   ];
 
