@@ -66,6 +66,7 @@
         "dist/onboarding.js",
         "dist/diffui.js",
         "dist/blame.js",
+        "dist/projectfiles.js",
         "dist/callout.js",
         "dist/dom.js",
         "dist/terms.js",

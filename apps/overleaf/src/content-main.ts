@@ -1,5 +1,6 @@
 // Overleaf's wiring of a PreviewSession: the page hook (hook.ts, in the
-// page's world) for the editor, the project ZIP for the files, a
+// page's world) for the editor, the project's files as the editor reads
+// them (projectfiles.ts; its ZIP when that way is not there), a
 // MessagePort to this tab's core (a worker in the engine's iframe, engine.ts
 // and worker1.ts: the core's viewer protocol, CoreSession),
 // and the panel. The session is in its remote mode, as on `phitex watch`:
@@ -14,6 +15,7 @@ import { older } from "./common/version.ts";
 import { PreviewSession, guessMain, type CoreReq, type CoreRes, type CoreTransport, type CoreEvent, type EditorHost } from "./common/viewer/session.ts";
 import { charOffset } from "./common/viewer/edits.ts";
 import { readZip } from "./common/zip.ts";
+import { NoFiles, readFiles, type TreeFolder } from "./projectfiles.ts";
 import { skippedLine } from "./common/entries.ts";
 import { changesButton } from "./diffui.ts";
 import { overleafHistory } from "./blame.ts";
@@ -145,7 +147,7 @@ const boot = {
   /** Whether a build has come in (the core's settled event). */
   built: false,
   /** The project as last read: how many files, how big (no names; the main file's only). */
-  read: { files: 0, binaries: 0, bytes: 0, largest: [] as number[], main: "" },
+  read: { files: 0, binaries: 0, bytes: 0, largest: [] as number[], main: "", via: "" },
   /** Whose start it is: "" this tab's, else the tab it was told by ("the editor tab"). */
   whose: "",
 };
@@ -245,7 +247,7 @@ async function bootLines(): Promise<string[]> {
     `isolation: crossOriginIsolated ${String(globalThis.crossOriginIsolated)}, SharedArrayBuffer ${typeof SharedArrayBuffer === "function" ? "available" : "missing"}`,
     `start: ${boot.built ? "built" : boot.failed ? "stopped" : "under way"}${boot.whose ? ` (${boot.whose}'s)` : ""}, ${s(performance.now() - boot.t0)} since ${boot.whose ? "it" : "the page"} loaded`,
     ...boot.steps.map((st) => `  ${s(st.t)} ${st.h}${st.far ? ` (${st.far})` : ""}`),
-    `project: ${r.files} text files, ${r.binaries} other files, a ${mb(r.bytes)} download${r.largest.length ? `; largest files ${r.largest.map(mb).join(", ")}` : ""}${r.main ? `; main file ${r.main}` : ""}`,
+    `project: ${r.files} text files, ${r.binaries} other files, a ${mb(r.bytes)} download${r.via ? `, ${r.via}` : ""}${r.largest.length ? `; largest files ${r.largest.map(mb).join(", ")}` : ""}${r.main ? `; main file ${r.main}` : ""}`,
     // (the start's own errors; the document's problems, the badge's, are the panel's line after)
     ...(boot.errors.length ? ["start errors:", ...boot.errors.slice(-12).map((e) => `  ${e}`)] : ["start errors: none"]),
   ];
@@ -286,7 +288,7 @@ if (location.hostname === "localhost") {
         // (FNV-1a, here: crypto.subtle's answer would be the page's ArrayBuffer in Firefox)
         let h = 0x811c9dc5;
         for (const b of pdf ?? []) h = Math.imul(h ^ b, 0x01000193) >>> 0;
-        const state = { session: !!s, pdf: pdf ? `${pdf.length}:${h.toString(16)}` : "", diffTex: (globalThis as unknown as { __phitexCompare?: { tex(): string | null } }).__phitexCompare?.tex() ?? null, failed: boot.failed, stage: boot.stage, errors: [...boot.errors, ...devErrors.slice(-30)] };
+        const state = { session: !!s, pdf: pdf ? `${pdf.length}:${h.toString(16)}` : "", diffTex: (globalThis as unknown as { __phitexCompare?: { tex(): string | null } }).__phitexCompare?.tex() ?? null, failed: boot.failed, stage: boot.stage, via: boot.read.via, errors: [...boot.errors, ...devErrors.slice(-30)] };
         window.postMessage({ src: "phitex-dev", type: "stated", state: JSON.stringify(state) }, location.origin);
       })();
     } else if (e.data.type === "exact") {
@@ -343,12 +345,45 @@ function docIds(): Map<string, string> {
  * ever fetched). A doc whose id the tree has not rendered (a folder never
  * opened) comes from the project ZIP, the one fallback.
  */
-/** Where the project's binary files go (the core); set once connected. */
-let giveBinary: ((path: string, bytes: Uint8Array) => Promise<unknown>) | undefined;
+/** Where the project's binary files go (the core; with Overleaf's hash, kept in this browser too); set once connected. */
+let giveBinary: ((path: string, bytes: Uint8Array, hash?: string) => Promise<unknown>) | undefined;
 /** And takes one back (a file the project no longer has); set with giveBinary. */
 let takeBinary: ((path: string) => Promise<unknown>) | undefined;
-/** The project's binary files as last read (a compare's session gets them too). */
-let lastBinaries: Record<string, Uint8Array> = {};
+/** Those of these binary files (path, hash) this browser keeps, given to the core by the engine: their sizes; set with giveBinary. */
+let keptBinaries: ((files: [string, string][]) => Promise<Map<string, number>>) | undefined;
+/** The project's binary files as last read, by path (their hashes, "" unknown). */
+let lastBinaries: Record<string, string> = {};
+
+/**
+ * The project's file tree as Overleaf's editor has it (hook.ts: its
+ * socket's join, then each change): `joined` once a join was heard,
+ * `stale` when a change couldn't be applied to it (then not used).
+ */
+let heardTree: { joined: boolean; stale: boolean; tree: TreeFolder | null } = { joined: false, stale: false, tree: null };
+const treeWaits: (() => void)[] = [];
+window.addEventListener("message", (e) => {
+  if (e.source !== window || e.data?.src !== "phitex-hook" || e.data.type !== "tree") return;
+  let tree: TreeFolder | null = null;
+  try {
+    tree = JSON.parse(String(e.data.tree)) as TreeFolder | null;
+  } catch {
+    /* (none) */
+  }
+  heardTree = { joined: Boolean(e.data.joined), stale: Boolean(e.data.stale), tree };
+  if (heardTree.joined) treeWaits.splice(0).forEach((f) => f());
+});
+/** The editor's file tree, once its join is heard (within `ms`); null: none to read the project by. */
+async function editorTree(ms = 10_000): Promise<TreeFolder | null> {
+  if (!heardTree.joined) {
+    const heard = new Promise<void>((ok) => {
+      const t = setTimeout(ok, ms);
+      treeWaits.push(() => (clearTimeout(t), ok()));
+    });
+    window.postMessage({ src: "phitex-content", type: "tree?" }, location.origin);
+    await heard;
+  }
+  return heardTree.joined && !heardTree.stale ? heardTree.tree : null;
+}
 
 /** Overleaf did not hand the project over: its answer to the ZIP's request (`status`), or none (0: the network). */
 class NotHanded extends Error {
@@ -364,74 +399,122 @@ class NotHanded extends Error {
 }
 const notHandedWords = (status: number) => (status ? `Overleaf didn't send the project this time (status ${status}).` : "Overleaf didn't respond this time.");
 
+const sizeWords = (n: number) => (n < 1048576 ? `${Math.max(1, Math.round(n / 1024))} KB` : `${(n / 1048576).toFixed(n < 10 * 1048576 ? 1 : 0)} MB`);
+
+/** The binary files read now (path → hash): those of the last read the project no longer has taken back from the core. */
+async function binariesNow(now: Record<string, string>): Promise<void> {
+  const gone = Object.keys(lastBinaries).filter((p) => !(p in now));
+  lastBinaries = now;
+  if (takeBinary) for (const p of gone) await takeBinary(p);
+}
+
+/** The read's end, said: on the card, in the files' list and in the debug info. */
+function saidRead(panel: Panel, t: number, files: Record<string, string>, nb: number, bytes: number, sizes: number[], via: string): void {
+  const nf = Object.keys(files).length;
+  boot.read = { ...boot.read, files: nf, binaries: nb, bytes, largest: [...sizes].sort((a, b) => b - a).slice(0, 3), via };
+  const others = nb === 1 ? "1 figure or other file" : `${nb} figures and other files`;
+  reading(panel, { h: "Project read. Checking packages…", detail: `${nf} ${nf === 1 ? "file" : "files"}, ${others}` });
+  panel.files(Object.keys(files), [], `${nb ? `and ${others} ` : ""}in ${((performance.now() - t) / 1000).toFixed(1)} s`);
+}
+
+/** The whole project, file by file (projectfiles.ts): the texts returned, the binary files given to the core as they come. */
+async function byFiles(panel: Panel, tree: TreeFolder, t: number): Promise<Record<string, string>> {
+  devMark("read: file by file");
+  const r = await readFiles({
+    base: project(),
+    fetch: pageFetch,
+    tree,
+    kept: keptBinaries!,
+    give: (p, b, hash) => giveBinary?.(p, b, hash) ?? Promise.resolve(),
+    progress: (done, total, bytes) => reading(panel, { h: "Downloading the project from Overleaf…", detail: bytes ? sizeWords(bytes) : undefined, done, total }),
+    failed: (status) => new NotHanded(status),
+  });
+  devMark(`read: ${r.fetched} fetched, ${r.kept} kept, ${r.bytes} bytes`);
+  const skippedSaid = skippedLine(r.skipped);
+  if (skippedSaid) console.warn("[phitex]", skippedSaid);
+  await binariesNow(Object.fromEntries(r.binaries));
+  bootTrace?.("start: read file by file", { fetched: r.fetched, kept: r.kept, bytes: r.bytes });
+  saidRead(panel, t, r.texts, r.binaries.size, r.bytes, r.sizes, `file by file${r.kept ? `, ${r.kept} ${r.kept === 1 ? "file" : "files"} from this browser` : ""}`);
+  return r.texts;
+}
+
+/** The whole project from Overleaf's ZIP export: when it can't be read file by file (`why`). */
+async function byZip(panel: Panel, t: number, why: string): Promise<Record<string, string>> {
+  devMark(`read: the ZIP (${why})`);
+  bootTrace?.("start: read as a ZIP", { why });
+  const files: Record<string, string> = {};
+  const z = await pageFetch(`${project()}/download/zip`, { credentials: "include" }).catch(() => {
+    throw new NotHanded(0);
+  });
+  if (!z.ok) throw new NotHanded(z.status);
+  const size = Number(z.headers.get("content-length")) || 0;
+  const mb = sizeWords;
+  // (the bytes as they arrive, said on the card: Chrome's fetch streams
+  // them; Firefox's answer was read whole by pageFetch, made the script's own)
+  let own: Uint8Array;
+  if (z.body && rawPageFetch === fetch) {
+    const parts: Uint8Array[] = [];
+    let got = 0;
+    const rd = z.body.getReader();
+    for (;;) {
+      const { done, value } = await rd.read();
+      if (done) break;
+      parts.push(value);
+      got += value.length;
+      reading(panel, { h: "Downloading the project from Overleaf…", detail: size ? `as a ZIP, ${mb(got)} of ${mb(size)}` : `as a ZIP, ${mb(got)}`, pct: size ? Math.min(100, Math.round((100 * got) / size)) : undefined });
+    }
+    own = new Uint8Array(got);
+    let at = 0;
+    for (const p of parts) (own.set(p, at), (at += p.length));
+  } else {
+    if (size) reading(panel, { h: "Downloading the project from Overleaf…", detail: `as a ZIP, ${mb(size)}` });
+    // (pageFetch's answer: this script's own bytes, a copy of its own)
+    own = new Uint8Array(await z.arrayBuffer());
+  }
+  const zbuf = own.buffer as ArrayBuffer;
+  devMark(`zip ${zbuf.byteLength} bytes`);
+  const { files: zipped, binaries: bin, skipped } = await readZip(zbuf, (name, k, n) => reading(panel, { h: "Unpacking the project…", detail: name, done: k + 1, total: n }, true));
+  devMark(`unzipped ${Object.keys(zipped).length} files`);
+  // (an entry that can't be read: skipped, named once, the rest read; entries.ts)
+  const skippedSaid = skippedLine(skipped);
+  if (skippedSaid) console.warn("[phitex]", skippedSaid);
+  Object.assign(files, zipped);
+  // (a file deleted or renamed in Overleaf since the last read: withdrawn
+  // from the core, which then looks for it as a fresh one does)
+  await binariesNow(Object.fromEntries(Object.keys(bin).map((p) => [p, ""])));
+  if (giveBinary) {
+    // (figures and other binary files, handed to the engine before the first build)
+    const all = Object.entries(bin);
+    let given = 0;
+    await Promise.all(
+      all.map(async ([p, b]) => {
+        await giveBinary!(p, b);
+        reading(panel, { h: "Loading figures into the engine…", detail: p, done: ++given, total: all.length }, true);
+      }),
+    );
+  }
+  const sizes = [...Object.values(zipped).map((x) => x.length), ...Object.values(bin).map((b) => b.length)];
+  saidRead(panel, t, files, Object.keys(bin).length, zbuf.byteLength, sizes, `as a ZIP (${why})`);
+  return files;
+}
+
 async function fetchDocs(panel: Panel, only?: (path: string) => boolean): Promise<Record<string, string>> {
   const t = performance.now();
   const files: Record<string, string> = {};
   if (!only) {
-    // (the whole project: its ZIP, every doc's current text and the binary
-    // files, figures, in one request, ~1 s; given to the core before the
-    // first build. No waiting on the file tree, whose collapsed folders
-    // never show their docs' ids)
     reading(panel, { h: "Downloading the project from Overleaf…" });
-    const z = await pageFetch(`${project()}/download/zip`, { credentials: "include" }).catch(() => {
-      throw new NotHanded(0);
-    });
-    if (!z.ok) throw new NotHanded(z.status);
-    const size = Number(z.headers.get("content-length")) || 0;
-    const mb = (n: number) => (n < 1048576 ? `${Math.max(1, Math.round(n / 1024))} KB` : `${(n / 1048576).toFixed(n < 10 * 1048576 ? 1 : 0)} MB`);
-    // (the bytes as they arrive, said on the card: Chrome's fetch streams
-    // them; Firefox's answer was read whole by pageFetch, made the script's own)
-    let own: Uint8Array;
-    if (z.body && rawPageFetch === fetch) {
-      const parts: Uint8Array[] = [];
-      let got = 0;
-      const rd = z.body.getReader();
-      for (;;) {
-        const { done, value } = await rd.read();
-        if (done) break;
-        parts.push(value);
-        got += value.length;
-        reading(panel, { h: "Downloading the project from Overleaf…", detail: size ? `${mb(got)} of ${mb(size)}` : mb(got), pct: size ? Math.min(100, Math.round((100 * got) / size)) : undefined });
+    // (file by file, as the editor reads them: its tree, each doc by its id, each binary file by its hash,
+    // several at once, those this browser keeps not fetched; the ZIP only when that way is not there)
+    const tree = await editorTree();
+    let why = "no file list from Overleaf's editor";
+    if (tree && keptBinaries)
+      try {
+        return await byFiles(panel, tree, t);
+      } catch (e) {
+        if (!(e instanceof NoFiles)) throw e;
+        why = e.message;
       }
-      own = new Uint8Array(got);
-      let at = 0;
-      for (const p of parts) (own.set(p, at), (at += p.length));
-    } else {
-      if (size) reading(panel, { h: "Downloading the project from Overleaf…", detail: mb(size) });
-      // (pageFetch's answer: this script's own bytes, a copy of its own)
-      own = new Uint8Array(await z.arrayBuffer());
-    }
-    const zbuf = own.buffer as ArrayBuffer;
-    devMark(`zip ${zbuf.byteLength} bytes`);
-    const { files: zipped, binaries: bin, skipped } = await readZip(zbuf, (name, k, n) => reading(panel, { h: "Unpacking the project…", detail: name, done: k + 1, total: n }, true));
-    devMark(`unzipped ${Object.keys(zipped).length} files`);
-    // (an entry that can't be read: skipped, named once, the rest read; entries.ts)
-    const skippedSaid = skippedLine(skipped);
-    if (skippedSaid) console.warn("[phitex]", skippedSaid);
-    Object.assign(files, zipped);
-    // (a file deleted or renamed in Overleaf since the last read: withdrawn
-    // from the core, which then looks for it as a fresh one does)
-    const gone = Object.keys(lastBinaries).filter((p) => !(p in bin));
-    lastBinaries = bin;
-    if (takeBinary) for (const p of gone) await takeBinary(p);
-    if (giveBinary) {
-      // (figures and other binary files, handed to the engine before the first build)
-      const all = Object.entries(bin);
-      let given = 0;
-      await Promise.all(
-        all.map(async ([p, b]) => {
-          await giveBinary!(p, b);
-          reading(panel, { h: "Loading figures into the engine…", detail: p, done: ++given, total: all.length }, true);
-        }),
-      );
-    }
-    const nf = Object.keys(files).length, nb = Object.keys(bin).length;
-    const sizes = [...Object.values(zipped).map((t) => t.length), ...Object.values(bin).map((b) => b.length)].sort((a, b) => b - a);
-    boot.read = { ...boot.read, files: nf, binaries: nb, bytes: zbuf.byteLength, largest: sizes.slice(0, 3) };
-    const others = nb === 1 ? "1 figure or other file" : `${nb} figures and other files`;
-    reading(panel, { h: "Project read. Checking packages…", detail: `${nf} ${nf === 1 ? "file" : "files"}, ${others}` });
-    panel.files(Object.keys(files), [], `${nb ? `and ${others} ` : ""}in ${((performance.now() - t) / 1000).toFixed(1)} s`);
-    return files;
+    return byZip(panel, t, why);
   }
   // (a refresh, of the docs not open: each by its id, those the tree shows;
   // a doc it doesn't show waits for the next refresh or a reload)
@@ -2175,32 +2258,30 @@ const MOCK_EDITOR = /^\/project\/mock(\/detache[dr])?\/?$/;
   });
   /**
    * A binary file uploaded or replaced (hook.ts): its new bytes given to the
-   * core, and a build that reads every file again. Its path is by its name in
-   * `/entities`; two files of that name: both read again, from the ZIP, which
-   * has them all.
+   * core, and a build that reads every file again. Its path is the editor's
+   * tree's (the hook's), and its bytes are fetched by its hash, as the
+   * editor fetches it (by its id when it has none). Without the tree, by its
+   * name in `/entities`; two files of that name: the project read again,
+   * which reads them all.
    */
-  const replaced = async (id: string, name: string) => {
+  const replaced = async (id: string, name: string, known: string | null, hash: string | null) => {
     if (!giveBinary) return;
-    const r = await pageFetch(`${project()}/entities`, { credentials: "include" });
-    if (!r.ok) return;
-    const { entities } = (await r.json()) as { entities: { path: string; type: string }[] };
-    const paths = entities.filter((e) => e.type === "file" && e.path.split("/").pop() === name).map((e) => e.path.replace(/^\//, ""));
-    if (paths.length === 1) {
-      const f = await pageFetch(`${project()}/file/${id}`, { credentials: "include" });
-      if (!f.ok) return;
-      const bytes = new Uint8Array(await f.arrayBuffer());
-      lastBinaries[paths[0]] = bytes;
-      await giveBinary(paths[0], bytes);
-    } else {
-      const z = await pageFetch(`${project()}/download/zip`, { credentials: "include" });
-      if (!z.ok) return;
-      const { binaries } = await readZip(await z.arrayBuffer(), () => {});
-      for (const p of paths) {
-        if (!binaries[p]) continue;
-        lastBinaries[p] = binaries[p];
-        await giveBinary(p, binaries[p]);
-      }
+    let paths: string[];
+    if (known) paths = [known];
+    else {
+      const r = await pageFetch(`${project()}/entities`, { credentials: "include" });
+      if (!r.ok) return;
+      const { entities } = (await r.json()) as { entities: { path: string; type: string }[] };
+      paths = entities.filter((e) => e.type === "file" && e.path.split("/").pop() === name).map((e) => e.path.replace(/^\//, ""));
     }
+    if (paths.length === 1) {
+      const f = (hash ? await pageFetch(`${project()}/blob/${hash}?fallback=${id}`, { credentials: "include" }) : null) ?? null;
+      const g = f?.ok ? f : await pageFetch(`${project()}/file/${id}`, { credentials: "include" });
+      if (!g.ok) return;
+      const bytes = new Uint8Array(await g.arrayBuffer());
+      lastBinaries[paths[0]] = hash ?? "";
+      await giveBinary(paths[0], bytes, hash ?? undefined);
+    } else if (paths.length > 1) return void session?.refresh(await fetchDocs(panel));
     // (those files read again, nothing else checked)
     await transport.request({ op: "changed", files: paths.filter((p) => p in lastBinaries) } as never);
   };
@@ -2240,7 +2321,7 @@ const MOCK_EDITOR = /^\/project\/mock(\/detache[dr])?\/?$/;
   window.addEventListener("message", (e) => {
     if (e.source !== window || e.data?.src !== "phitex-hook") return;
     if (e.data.type === "sync") void session?.toPage(e.data.file, e.data.pos);
-    if (e.data.type === "fileReplaced") void replaced(String(e.data.id), String(e.data.name));
+    if (e.data.type === "fileReplaced") void replaced(String(e.data.id), String(e.data.name), typeof e.data.path === "string" ? e.data.path : null, typeof e.data.hash === "string" ? e.data.hash : null);
     if (e.data.type === "docAdded") void added(String(e.data.id), String(e.data.name));
     // (Overleaf's main document, as its socket told the hook: followed unless one was picked here)
     if (e.data.type === "rootDoc") {
@@ -2339,7 +2420,9 @@ const MOCK_EDITOR = /^\/project\/mock(\/detache[dr])?\/?$/;
       if (!r.ok) throw new Error(`${what}: ${(r as { error?: string }).error ?? "the engine refused it"}`);
       return r;
     };
-    giveBinary = (path, bytes) => transport.request({ op: "binary", file: path, bytes } as never).then(given(`giving a file of ${mb(bytes.length)} to the engine`));
+    giveBinary = (path, bytes, hash) => transport.request({ op: "binary", file: path, bytes, ...(hash ? { hash } : {}) } as never).then(given(`giving a file of ${mb(bytes.length)} to the engine`));
+    // (an engine that can't say: none kept, every file fetched)
+    keptBinaries = (files) => transport.request({ op: "kept", files } as never).then((r) => new Map<string, number>(r.ok ? (r.json as { have: [string, number][] }).have : []));
     takeBinary = (path) => transport.request({ op: "withdraw", file: path } as never).then(given("taking a file back from the engine"));
     let engineSetting: EngineChoice = "auto", projectEngine: Engine | undefined;
     const readEngine = async () => {

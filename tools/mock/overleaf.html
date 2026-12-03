@@ -117,7 +117,8 @@ async function save() {
 async function openDoc(d) {
   await save();
   current = d;
-  const fresh = await (await fetch(`/project/mock/doc/${d.id}/download`)).text();
+  // (the editor's own read: Overleaf's editor joins the doc on its socket, never through the project's downloads)
+  const fresh = await (await fetch(`/project/mock/doc/${d.id}/download?editor=1`)).text();
   view.setState(EditorState.create({ doc: fresh, extensions: ext }));
   renderTree();
   renderOutline();

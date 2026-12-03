@@ -1,6 +1,7 @@
 { "project": "test/scenarios/fx", "name": "fx", "history": "test/scenarios/fx-history.json",
   "storage": { "tipsSeen": ["compare", "timing", "clean", "dark", "blame"] },
   "steps": [
+    { "what": "the project read file by file (content.fetch: each doc by its id, each binary file by its hash), the ZIP never asked", "check": "Promise.all([new Promise((ok) => { const on = (e) => { if (e.data?.src === 'phitex-dev' && e.data.type === 'stated') (removeEventListener('message', on), ok(JSON.parse(e.data.state).via)); }; addEventListener('message', on); postMessage({ src: 'phitex-dev', type: 'state' }, location.origin); }), fetch(location.origin + '/project/mock/reads').then((r) => r.json()).then((r) => r.zip)]).then(([via, zip]) => [/^file by file/.test(via), zip])", "is": [true, 0] },
     { "compare": 1, "has": ["\\\\DIFcite\\{\\\\cite\\{knuth\\} \\\\DIFdel\\{\\\\mbox\\{\\\\cite\\{goossens\\}"], "ms": 90000 },
     { "replacefile": "fig.png", "b64": "iVBORw0KGgoAAAANSUhEUgAAABQAAAAUCAIAAAAC64paAAAAGklEQVR4nGOQkztBNmIY1TyqeVTzqOaB1QwAOE2WUGwwv+kAAAAASUVORK5CYII=", "ms": 60000 }
   ] }

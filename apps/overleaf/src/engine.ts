@@ -13,6 +13,7 @@ import "./platform.ts";
 import { platform } from "./common/platform.ts";
 import { refresh } from "./common/release.ts";
 import { type DiffReply, type DiffReq, loadDiff } from "./common/viewer/diff.ts";
+import { keepFile, keptFile } from "./filestore.ts";
 
 /** diff.wasm, loaded at the first compare. */
 let diffRun: Promise<(r: DiffReq) => DiffReply> | undefined;
@@ -113,7 +114,28 @@ export async function serve(port: MessagePort, test?: string): Promise<void> {
       if (hello && hello.project !== r.project) figures.clear();
       hello = { ...r, id: -1 };
     }
-    if (r.op === "binary") figures.set(r.file, { ...r, id: -1, bytes: (r.bytes as Uint8Array).slice() });
+    // (the project's binary files this browser keeps (filestore.ts), by their hashes: each given to the
+    // core here, as the tab's `binary` gives one, none of them fetched or sent by the tab; the tab told which)
+    if (r.op === "kept") {
+      const have: [string, number][] = [];
+      await Promise.all(
+        (r.files as [string, string][]).map(async ([file, hash]) => {
+          const bytes = await keptFile(hash).catch(() => undefined);
+          if (!bytes) return;
+          const f = { op: "binary", id: -1, file, bytes };
+          figures.set(file, f);
+          if (!dead) core.postMessage({ ...f, bytes: bytes.slice() });
+          have.push([file, bytes.length]);
+        }),
+      );
+      return port.postMessage({ id: r.id, ok: true, json: { have } });
+    }
+    if (r.op === "binary") {
+      const f = { ...r, id: -1, bytes: (r.bytes as Uint8Array).slice() };
+      figures.set(r.file, f);
+      // (with Overleaf's hash for it: kept for the next read, once its bytes are checked against it)
+      if (typeof r.hash === "string") void keepFile(r.hash, f.bytes).catch(() => undefined);
+    }
     if (r.op === "withdraw") figures.delete(r.file);
     if (dead) {
       if (r.op !== "open") return port.postMessage({ id: r.id, ok: false, error: dead });

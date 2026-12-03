@@ -1,7 +1,17 @@
 // A local stand-in for Overleaf: the editor page (overleaf.html, a mock of
 // its DOM, with CodeMirror 6 itself: tools/mock/editor/, tools/build/mock-editor.sh) at /project/mock, and
 // the endpoints the extension reads: /entities, /doc/:id/download,
-// /download/zip. Edits made in the mock are kept in memory (as a server).
+// /blob/:hash (a binary file by its content hash, as the editor fetches
+// one), /file/:id, /download/zip. Edits made in the mock are kept in memory
+// (as a server).
+// The project's reads as Overleaf answers them (the start's measurements):
+// MOCK_DOC_MS and MOCK_BLOB_MS, each doc's and each binary file's answer
+// that late; MOCK_ZIPSTALL="ttfb:fraction:total" (seconds), the ZIP export
+// as Overleaf sent an 11 MB project's: nothing for ttfb s, then that
+// fraction of its bytes at once, the rest trickled until total s
+// ("7:0.61:91", measured). MOCK_TREE=none: the editor's join without its
+// file tree (an Overleaf whose join changed shape). GET
+// /project/mock/reads: how many of each read were asked.
 //   node tools/mock/server.mjs [port]
 // MOCK_PROJECT: a folder (default tools/mock/project; `latex` is tools/mock/latex/) or an
 // Overleaf source ZIP ("Download as source"), binaries (figures) included.
@@ -48,21 +58,34 @@ let rootPath = process.env.MOCK_ROOT ?? null;
 const docId = (p) => [...docs].find(([, d]) => d.path === p)?.[0] ?? null;
 /** The project's folders as Overleaf's join gives them (ProjectEditorHandler's folder model): names and ids. */
 const folderTree = () => {
-  const top = { _id: "rootfolder", name: "rootFolder", folders: [], docs: [], fileRefs: [] };
+  const top = { _id: folderId(""), name: "rootFolder", folders: [], docs: [], fileRefs: [] };
   const at = (parts) => {
     let f = top;
-    for (const name of parts) f = f.folders.find((c) => c.name === name) ?? (f.folders.push({ _id: `folder-${name}`, name, folders: [], docs: [], fileRefs: [] }), f.folders.at(-1));
+    for (let i = 0; i < parts.length; i++) {
+      const name = parts[i];
+      f = f.folders.find((c) => c.name === name) ?? (f.folders.push({ _id: folderId(parts.slice(0, i + 1).join("/")), name, folders: [], docs: [], fileRefs: [] }), f.folders.at(-1));
+    }
     return f;
   };
   for (const [id, d] of docs) at(d.path.split("/").slice(0, -1)).docs.push({ _id: id, name: path.basename(d.path) });
-  for (const p of files.keys()) at(p.split("/").slice(0, -1)).fileRefs.push({ _id: `file-${p}`, name: path.basename(p) });
+  // (each with its content hash, as Overleaf's join gives a fileRef's)
+  for (const [p, b] of files) at(p.split("/").slice(0, -1)).fileRefs.push({ _id: fileIdOf(p), name: path.basename(p), hash: blobHash(b) });
   return [top];
 };
 const fileIds = new Map(); // id → path
+/** A binary file's id (Overleaf's fileRef `_id`), made once. */
+const fileIdOf = (p) => [...fileIds].find(([, q]) => q === p)?.[0] ?? (fileIds.set(`f${String(++n).padStart(23, "0")}`, p), [...fileIds].at(-1)[0]);
+/** Overleaf's content hash of a file (history-v1's: git's blob hash). */
+const hashes = new WeakMap();
+const blobHash = (b) => hashes.get(b) ?? (hashes.set(b, crypto.createHash("sha1").update(`blob ${b.length}\0`).update(b).digest("hex")), hashes.get(b));
 const add = (p, b) => {
   if (TEXT.test(p) && !b.includes(0)) docs.set(`d${String(++n).padStart(23, "0")}`, { path: p, text: b.toString("utf8") });
-  else files.set(p, b);
+  else (files.set(p, b), fileIdOf(p));
 };
+/** A folder's id in the tree, by its path ("": the root folder). */
+const folderId = (dir) => (dir && dir !== "." ? `folder-${dir}` : "rootfolder");
+/** The reads asked so far, by kind (GET /project/mock/reads). */
+const reads = { zip: 0, doc: 0, blob: 0, file: 0 };
 
 /** An archive's entries: [path, bytes] (stored or deflated, as Overleaf's ZIP has). */
 function unzip(b) {
@@ -105,10 +128,22 @@ if (process.env.MOCK_BULK) {
   for (let i = 0; i < nb; i++) add(`bulk/figures/big-${i}.png`, crypto.randomBytes(mb * 1048576));
 }
 
-/** How the project's downloads answer (POST /project/mock/zipmode), the hung ones' responses (ended when the mode changes), and the held ones (sent whole then). */
+/** How the project's downloads answer (POST /project/mock/zipmode): its ZIP, and its docs' and binary files' reads; the hung ones' responses (ended when the mode changes), and the held ones (sent whole then). */
 let zipMode = "ok";
 const hung = [];
 const held = [];
+const MOCK_DOC_MS = +(process.env.MOCK_DOC_MS ?? 0), MOCK_BLOB_MS = +(process.env.MOCK_BLOB_MS ?? 0);
+/** One of the project's reads answered with `body` as the mode says, `ms` late. */
+const download = (res, iso, type, body, ms = 0) => {
+  if (ms) return void setTimeout(() => download(res, iso, type, body), ms);
+  if (zipMode === "fail") return (res.writeHead(500, { "content-type": "text/plain", ...iso }), res.end("mock: the download failed"));
+  if (zipMode === "hold") return void held.push([res, body, type]);
+  res.writeHead(200, { "content-type": type, "content-length": String(body.length), ...iso });
+  if (zipMode === "ok") return res.end(body);
+  res.write(body.subarray(0, body.length >> 1));
+  if (zipMode === "cut") setTimeout(() => res.destroy(), 200);
+  else hung.push(res);
+};
 
 function zip(entries) {
   // (stored and deflated entries, as Overleaf's has both)
@@ -274,6 +309,15 @@ const handle = (req, res) => {
     res.writeHead(200, { "content-type": "text/html; charset=utf-8", "content-security-policy": `script-src 'nonce-${nonce}' 'unsafe-inline' 'strict-dynamic' https: 'report-sample'`, ...iso });
     return res.end(fs.readFileSync(path.join(dir, "overleaf.html"), "utf8").replaceAll("<script", `<script nonce="${nonce}"`));
   }
+  if (u.pathname === "/project/mock/reads") return send(200, "application/json", JSON.stringify(reads));
+  if ((m = u.pathname.match(/^\/project\/mock\/file\/(\w+)$/)) && files.has(fileIds.get(m[1])))
+    return (reads.file++, download(res, iso, "application/octet-stream", files.get(fileIds.get(m[1])), MOCK_BLOB_MS));
+  // (a binary file by its content hash, as the editor fetches one (`?fallback=` its id, for a file the history has not
+  // yet); a hash no file has: the history's blobs, below)
+  if ((m = /^\/project\/mock\/blob\/([0-9a-f]{40})$/.exec(u.pathname))) {
+    const byHash = [...files.values()].find((b) => blobHash(b) === m[1]) ?? files.get(fileIds.get(u.searchParams.get("fallback")));
+    if (byHash) return (reads.blob++, download(res, iso, "application/octet-stream", byHash, MOCK_BLOB_MS));
+  }
   // (the dashboard, and the storage project's endpoints the folders use: read, list, write)
   if (dash && (u.pathname === "/project" || u.pathname === "/project/")) {
     const blob = escapeAttr(JSON.stringify({ totalSize: dash.projects.length, projects: dash.projects }));
@@ -436,17 +480,18 @@ const handle = (req, res) => {
     if (!fs.existsSync(f)) return send(404, "text/plain", "tools/mock/build/editor.js: run tools/sandbox tools/build/mock-editor.sh");
     return send(200, "text/javascript; charset=utf-8", fs.readFileSync(f));
   }
-  if ((m = u.pathname.match(/^\/project\/mock\/file\/(\w+)$/)) && files.has(fileIds.get(m[1])))
-    return send(200, "application/octet-stream", files.get(fileIds.get(m[1])));
   if (u.pathname === "/project/mock/replace" && req.method === "POST") {
     const parts = [];
     req.on("data", (c) => parts.push(c));
     req.on("end", () => {
       const p = u.searchParams.get("path"), id = `f${String(++n).padStart(23, "0")}`;
+      const old = files.has(p) ? fileIdOf(p) : null;
+      if (old) fileIds.delete(old);
       files.set(p, Buffer.concat(parts));
       fileIds.set(id, p);
-      say("removeEntity", ["old", "upload"]);
-      say("reciveNewFile", ["root", { _id: id, name: path.basename(p) }, "upload", null, "me"]);
+      // (as Overleaf's replaceFile says it: the old file removed, the new one, with its id and hash, in its folder)
+      say("removeEntity", [old ?? "old", "upload"]);
+      say("reciveNewFile", [folderId(path.dirname(p)), { _id: id, name: path.basename(p), hash: blobHash(files.get(p)) }, "upload", null, "me"]);
       send(204, "text/plain", "");
     });
     return;
@@ -461,18 +506,18 @@ const handle = (req, res) => {
       const p = u.searchParams.get("path"), id = `f${String(++n).padStart(23, "0")}`;
       const known = new Set([...files.keys(), ...[...docs.values()].map((d) => d.path)].map((f) => path.dirname(f)));
       const dir = path.dirname(p);
-      if (dir !== "." && !known.has(dir)) say("reciveNewFolder", ["root", { _id: `d${String(++n).padStart(23, "0")}`, name: path.basename(dir), docs: [], fileRefs: [], folders: [] }, "me"]);
+      if (dir !== "." && !known.has(dir)) say("reciveNewFolder", [folderId(path.dirname(dir)), { _id: folderId(dir), name: path.basename(dir), docs: [], fileRefs: [], folders: [] }, "me"]);
       const b = Buffer.concat(parts);
       // (a text file: a doc, as Overleaf makes an uploaded .tex one, `reciveNewDoc`)
       if (TEXT.test(p) && !b.includes(0)) {
         const d = `d${String(++n).padStart(23, "0")}`;
         docs.set(d, { path: p, text: b.toString("utf8") });
-        say("reciveNewDoc", ["root", { _id: d, name: path.basename(p) }, "upload", "me"]);
+        say("reciveNewDoc", [folderId(dir), { _id: d, name: path.basename(p) }, "upload", "me"]);
         return send(204, "text/plain", "");
       }
       files.set(p, b);
       fileIds.set(id, p);
-      say("reciveNewFile", ["root", { _id: id, name: path.basename(p) }, "upload", null, "me"]);
+      say("reciveNewFile", [folderId(dir), { _id: id, name: path.basename(p), hash: blobHash(b) }, "upload", null, "me"]);
       send(204, "text/plain", "");
     });
     return;
@@ -487,7 +532,7 @@ const handle = (req, res) => {
   if (u.pathname === "/project/mock/docs")
     return send(200, "application/json", JSON.stringify([...docs].map(([id, d]) => ({ id, ...d }))));
   if ((m = u.pathname.match(/^\/project\/mock\/doc\/(\w+)\/download$/)) && docs.has(m[1]))
-    return send(200, "text/plain; charset=utf-8", docs.get(m[1]).text);
+    return u.searchParams.has("editor") ? send(200, "text/plain; charset=utf-8", docs.get(m[1]).text) : (reads.doc++, download(res, iso, "text/plain; charset=utf-8", Buffer.from(docs.get(m[1]).text), MOCK_DOC_MS));
   if ((m = u.pathname.match(/^\/project\/mock\/doc\/(\w+)$/)) && req.method === "POST") {
     let b = ""; req.on("data", (c) => (b += c)); req.on("end", () => { const d = docs.get(m[1]); if (!d) return send(404, "text/plain", "no such doc"); d.text = b; send(204, "text/plain", ""); });
     return;
@@ -499,18 +544,26 @@ const handle = (req, res) => {
   if (u.pathname === "/project/mock/zipmode" && req.method === "POST") {
     zipMode = u.searchParams.get("mode") ?? "ok";
     for (const r of hung.splice(0)) r.destroy();
-    for (const [r, z] of held.splice(0)) (r.writeHead(200, { "content-type": "application/zip", "content-length": String(z.length), ...iso }), r.end(z));
+    for (const [r, z, type] of held.splice(0)) (r.writeHead(200, { "content-type": type, "content-length": String(z.length), ...iso }), r.end(z));
     return send(204, "text/plain", "");
   }
-  if (u.pathname === "/project/mock/download/zip" && zipMode !== "ok") {
-    if (zipMode === "fail") return send(500, "text/plain", "mock: the download failed");
-    if (zipMode === "hold") return void held.push([res, zip([...[...docs.values()].map((d) => [d.path, d.text]), ...files])]);
+  if (u.pathname === "/project/mock/download/zip") reads.zip++;
+  if (u.pathname === "/project/mock/download/zip" && zipMode !== "ok") return download(res, iso, "application/zip", zip([...[...docs.values()].map((d) => [d.path, d.text]), ...files]));
+  if (u.pathname === "/project/mock/download/zip" && process.env.MOCK_ZIPSTALL) {
+    // (as Overleaf sent an 11 MB project's: nothing for `ttfb` s, then `frac` of it at once, the rest trickled until `total` s)
+    const [ttfb, frac, total] = process.env.MOCK_ZIPSTALL.split(":").map(Number);
     const z = zip([...[...docs.values()].map((d) => [d.path, d.text]), ...files]);
-    res.writeHead(200, { "content-type": "application/zip", "content-length": String(z.length), ...iso });
-    res.write(z.subarray(0, z.length >> 1));
-    if (zipMode === "cut") setTimeout(() => res.destroy(), 200);
-    else hung.push(res);
-    return;
+    return void setTimeout(() => {
+      res.writeHead(200, { "content-type": "application/zip", ...iso });
+      let at = Math.floor(z.length * frac);
+      res.write(z.subarray(0, at));
+      const ticks = Math.max(1, Math.round((total - ttfb) * 10)), step = Math.ceil((z.length - at) / ticks);
+      const tick = setInterval(() => {
+        if (res.destroyed) return clearInterval(tick);
+        res.write(z.subarray(at, (at += step)));
+        if (at >= z.length) (clearInterval(tick), res.end());
+      }, 100);
+    }, ttfb * 1000);
   }
   if (u.pathname === "/project/mock/download/zip") {
     const z = zip([...[...docs.values()].map((d) => [d.path, d.text]), ...files]);
@@ -538,7 +591,7 @@ http.createServer(handle).on("upgrade", (req, socket) => {
   const accept = crypto.createHash("sha1").update(req.headers["sec-websocket-key"] + "258EAFA5-E914-47DA-95CA-C5AB0DC85B11").digest("base64");
   socket.write(`HTTP/1.1 101 Switching Protocols\r\nUpgrade: websocket\r\nConnection: Upgrade\r\nSec-WebSocket-Accept: ${accept}\r\n\r\n`);
   sockets.add(socket);
-  socket.write(frame("joinProjectResponse", [{ project: { _id: "mock", name: "mock", rootDoc_id: rootPath && docId(rootPath), rootFolder: folderTree() }, permissionsLevel: "owner", protocolVersion: 2 }]));
+  socket.write(frame("joinProjectResponse", [{ project: { _id: "mock", name: "mock", rootDoc_id: rootPath && docId(rootPath), ...(process.env.MOCK_TREE === "none" ? {} : { rootFolder: folderTree() }) }, permissionsLevel: "owner", protocolVersion: 2 }]));
   socket.on("close", () => sockets.delete(socket));
   socket.on("error", () => sockets.delete(socket));
 }).listen(port, () => console.log(`mock Overleaf on http://localhost:${port}/project/mock (${docs.size} docs, ${files.size} files)`));

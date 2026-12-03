@@ -84,26 +84,114 @@
     }, 300);
   };
 
+  // The project's file tree, kept as Overleaf's editor keeps its own: the
+  // join's `rootFolder` (docs with their ids, binary files with their ids
+  // and content hashes, folders), then each change the socket tells
+  // (`reciveNewDoc`, `reciveNewFile`, `reciveNewFolder`, `removeEntity`,
+  // `reciveEntityRename`, `reciveEntityMove`). The content script reads the
+  // project by it (`tree?`: each doc by its id, each binary file by its
+  // hash, as the editor fetches them), not from Overleaf's ZIP export.
+  /** Whether a join was heard (its tree, or none: a join without one is an answer too). */
+  let joined = false;
+  /** An event the tree couldn't take (a folder it doesn't have): the tree is not the project's until the next join. */
+  let stale = false;
+  // (as JSON: the content script's own objects, Firefox's too, not the page's behind its wrappers)
+  const tellTree = () => post({ type: "tree", joined, stale, tree: JSON.stringify(folders) });
+  /** The folder of id `id` in the tree. */
+  const folderOf = (f: any, id: string): any => {
+    if (!f) return null;
+    if (f._id === id) return f;
+    for (const c of f.folders ?? []) {
+      const r = folderOf(c, id);
+      if (r) return r;
+    }
+    return null;
+  };
+  /** The entity of id `id`: the list it is in (its folder's docs, fileRefs or folders), where, and which. */
+  const entityOf = (f: any, id: string): { list: any[]; at: number; e: any; k: "docs" | "fileRefs" | "folders" } | null => {
+    if (!f) return null;
+    for (const k of ["docs", "fileRefs", "folders"] as const) {
+      const list = f[k] ?? [];
+      const at = list.findIndex((e: any) => e?._id === id);
+      if (at >= 0) return { list, at, e: list[at], k };
+    }
+    for (const c of f.folders ?? []) {
+      const r = entityOf(c, id);
+      if (r) return r;
+    }
+    return null;
+  };
+  /** Entity `e` put in folder `fid`'s list `k`, any of that name there before replaced (a folder holds one of each name). */
+  const putIn = (fid: string, k: "docs" | "fileRefs" | "folders", e: any) => {
+    const f = folderOf(folders, fid);
+    if (!e?._id) return;
+    if (!f) return void (stale = true);
+    for (const kk of ["docs", "fileRefs", "folders"]) f[kk] = (f[kk] ?? []).filter((x: any) => x?.name !== e.name && x?._id !== e._id);
+    (f[k] ??= []).push(k === "folders" ? { docs: [], fileRefs: [], folders: [], ...e } : e);
+  };
+  /** The path of entity `id` (a doc, a file or a folder) in the tree, or null. */
+  const entityPath = (f: any, id: string, at = ""): string | null => {
+    if (!f) return null;
+    for (const k of ["docs", "fileRefs"]) for (const d of f[k] ?? []) if (d?._id === id) return at + d.name;
+    for (const c of f.folders ?? []) {
+      if (c?._id === id) return at + c.name;
+      const p = entityPath(c, id, `${at}${c.name}/`);
+      if (p) return p;
+    }
+    return null;
+  };
+
   const NativeSocket = window.WebSocket;
   window.WebSocket = class extends NativeSocket {
     constructor(url: string | URL, protocols?: string | string[]) {
       super(url, protocols);
       this.addEventListener("message", (e) => {
-        if (typeof e.data !== "string" || !/"(reciveNewFile|reciveNewDoc|joinProjectResponse|rootDocUpdated)"/.test(e.data)) return;
+        if (typeof e.data !== "string" || !/"(reciveNewFile|reciveNewDoc|reciveNewFolder|removeEntity|reciveEntityRename|reciveEntityMove|joinProjectResponse|rootDocUpdated)"/.test(e.data)) return;
         const m = /^5:[^:]*:[^:]*:([\s\S]*)$/.exec(e.data);
         try {
           const f = m && JSON.parse(m[1]);
-          if (f?.name === "reciveNewFile" && f.args?.[1]?._id) post({ type: "fileReplaced", id: f.args[1]._id, name: f.args[1].name });
+          const a = f?.args ?? [];
+          if (f?.name === "reciveNewFile" && a[1]?._id) {
+            putIn(a[0], "fileRefs", { _id: a[1]._id, name: a[1].name, ...(typeof a[1].hash === "string" ? { hash: a[1].hash } : {}) });
+            post({ type: "fileReplaced", id: a[1]._id, name: a[1].name, path: entityPath(folders, a[1]._id), hash: typeof a[1].hash === "string" ? a[1].hash : null });
+            tellTree();
+          }
           // (a doc made or uploaded, a .tex the build may look for: `\input` search, `\IfFileExists`)
-          if (f?.name === "reciveNewDoc" && f.args?.[1]?._id) post({ type: "docAdded", id: f.args[1]._id, name: f.args[1].name });
-          if (f?.name === "joinProjectResponse" && f.args?.[0]?.project) {
-            const p = f.args[0].project;
+          if (f?.name === "reciveNewDoc" && a[1]?._id) {
+            putIn(a[0], "docs", { _id: a[1]._id, name: a[1].name });
+            post({ type: "docAdded", id: a[1]._id, name: a[1].name });
+            tellTree();
+          }
+          if (f?.name === "reciveNewFolder" && a[1]?._id) (putIn(a[0], "folders", a[1]), tellTree());
+          if (f?.name === "removeEntity" && typeof a[0] === "string") {
+            const r = entityOf(folders, a[0]);
+            if (r) (r.list.splice(r.at, 1), tellTree());
+          }
+          if (f?.name === "reciveEntityRename" && typeof a[0] === "string" && typeof a[1] === "string") {
+            const r = entityOf(folders, a[0]);
+            if (r) r.e.name = a[1];
+            else stale = true;
+            tellTree();
+          }
+          if (f?.name === "reciveEntityMove" && typeof a[0] === "string" && typeof a[1] === "string") {
+            const r = entityOf(folders, a[0]);
+            if (r) {
+              r.list.splice(r.at, 1);
+              putIn(a[1], r.k, r.e);
+            } else stale = true;
+            tellTree();
+          }
+          if (f?.name === "joinProjectResponse" && a[0]?.project) {
+            const p = a[0].project;
             folders = Array.isArray(p.rootFolder) ? p.rootFolder[0] : null;
             rootId = typeof p.rootDoc_id === "string" ? p.rootDoc_id : null;
+            joined = true;
+            stale = false;
             tellRoot();
+            tellTree();
           }
           if (f?.name === "rootDocUpdated") {
-            rootId = typeof f.args?.[0] === "string" ? f.args[0] : null;
+            rootId = typeof a[0] === "string" ? a[0] : null;
             tellRoot();
           }
         } catch {
@@ -491,6 +579,7 @@
       marksSoon();
     }
     else if (m.type === "rootDoc?") post({ type: "rootDoc", path: rootPath });
+    else if (m.type === "tree?") tellTree();
     else if (m.type === "goto" && view && typeof m.line === "number") {
       const col = typeof m.col === "number" ? m.col : undefined;
       if (m.file === file) gotoLine(m.line, col);

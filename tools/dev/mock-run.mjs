@@ -44,6 +44,7 @@
 //       { "graph": "saved", "ms": 60000 }, // until the build's persisted graph is saved and kept (IndexedDB), else the run fails
 //       { "graph": "loaded", "ran": 0 }, // the load's first build took the graph kept and ran 0 nodes (">0": some), else the run fails
 //       { "graph": "none" },         // the load's first build loaded no graph, else the run fails
+//       { "files": "clear" },        // no project file kept in this browser (filestore.ts): the next open fetches every one
 //       { "graph": "clear" },        // no graph kept (graphs off, a reload, dropped and on, a reload): the next open is a first
 //       { "serveredit": "main.tex", "from": "a", "to": "b" } // the document changed on the server, the tab not told
 //     ] }
@@ -640,6 +641,12 @@ for (const s of sc.steps ?? []) {
     // (`{"rootdoc": "main.tex"}`: the project's main document changed in Overleaf's Menu, its socket telling the editor)
     await fetch(`http://localhost:${MOCK}/project/mock/root-doc?path=${encodeURIComponent(s.rootdoc)}`, { method: "POST" });
     console.log(`rootdoc ${s.rootdoc}: told`);
+  } else if (s.files === "clear") {
+    // (`{"files": "clear"}`: no project file kept in this browser (apps/overleaf/src/filestore.ts: DATABASES' `files`,
+    // format 1), as a new install's; the next open fetches every one)
+    const r = await inEngine(`new Promise((ok) => { const o = indexedDB.open("phitex-files", 1); o.onupgradeneeded = () => { for (const n of ["blobs", "meta"]) o.result.createObjectStore(n); }; o.onsuccess = () => { const db = o.result; const t = db.transaction(["blobs", "meta"], "readwrite"); t.objectStore("blobs").clear(); t.objectStore("meta").clear(); t.oncomplete = () => (db.close(), ok("ok")); t.onerror = t.onabort = () => (db.close(), ok(String(t.error))); }; o.onerror = () => ok(String(o.error)); })`);
+    console.log(`${r === "ok" ? "ok  " : "FAIL"} files clear${r === "ok" ? "" : `: ${r ?? "the engine did not answer"}`}`);
+    if (r !== "ok") (steps.push({ t: Date.now() - T0, k: "STEP FAILED", d: s }), (process.exitCode = 1));
   } else if (s.graph === "clear") {
     // (`{"graph": "clear"}`: no graph kept for the tab's next open, whatever earlier runs on this profile
     // kept (the CI's scenarios before, on the same mock project, kept theirs; their graph loaded, unchanged,

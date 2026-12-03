@@ -21,6 +21,8 @@ export const DATABASES: Record<string, { format: number; stores: string[] }> = {
   core: { format: 1, stores: ["kv"] },
   /** The documents' persisted graphs (common/src/wasm/graphs.ts): each whole, its size and last use, and the setting. */
   graph: { format: 1, stores: ["files", "meta", "kv"] },
+  /** The Overleaf extension's copies of projects' binary files (apps/overleaf/src/filestore.ts): each by its content hash, its size and last use. */
+  files: { format: 1, stores: ["blobs", "meta"] },
   /** The web frontend's projects (web/src/store.ts): each project whole, and its saved versions. */
   web: { format: 1, stores: ["projects", "versions"] },
 };

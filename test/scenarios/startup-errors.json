@@ -35,7 +35,7 @@
     { "eval": "document.getElementById('phitex-dl').click()", "page": true }, { "wait": 500 },
     { "what": "and the PDF downloaded says where the start is",
       "check": "(() => { document.getElementById('phitex-status').click(); const t = document.querySelector('phitex-preview').shadowRoot.querySelector('#m-time .msg')?.textContent ?? ''; document.getElementById('phitex-status').click(); return t.startsWith('No PDF yet because no build has run. ⚡ Instant is at this step: Downloading the project from Overleaf…') || t; })()" },
-    { "debuginfo": "status", "what": "Copy debug info, the download stuck: the step and how far, as bytes", "has": ["^start: under way", "^ +[0-9.]+ s Downloading the project from Overleaf… \\([0-9.]+ [KM]B of [0-9.]+ [KM]B\\)$", "^start errors: none"] },
+    { "debuginfo": "status", "what": "Copy debug info, the download stuck: the step and how far (its files, and its bytes once some are in)", "has": ["^start: under way", "^ +[0-9.]+ s Downloading the project from Overleaf… \\(([0-9.]+ [KM]B, )?[0-9]+ of [0-9]+\\)$", "^start errors: none"] },
     { "eval": "document.getElementById('phitex-status').click()", "page": true }, { "wait": 800 },
     { "what": "Report this in the status's popover, the download stuck: drafts with the step, well formed",
       "check": "(() => { const r = document.querySelector('phitex-preview').shadowRoot.querySelector('#m-time:not([hidden]) .phx-report'); if (!r) return 'no Report this'; const i = new URL(r.querySelector('a.phx-report-issue').href), m = r.querySelector('a.phx-report-mail').href; return [i.origin + i.pathname, /Downloading the project from Overleaf/.test(i.searchParams.get('report')), m.startsWith('mailto:flinner@nand.sh?subject=')]; })()",
