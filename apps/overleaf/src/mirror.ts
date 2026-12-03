@@ -95,7 +95,7 @@ export function remoteCore(ch: BroadcastChannel, doc?: Doc): CoreTransport {
       return new Promise((ok) => {
         waiting.set(id, ok);
         ch.postMessage({ t: "core", id, op, ...(doc ? { doc } : {}) } satisfies Ask);
-        setTimeout(() => waiting.delete(id) && ok({ ok: false, json: { error: "the editor tab didn't answer" } }), CORE_WAIT_MS);
+        setTimeout(() => waiting.delete(id) && ok({ ok: false, json: { error: "The editor tab didn't respond" } }), CORE_WAIT_MS);
       });
     },
   };
@@ -146,7 +146,7 @@ export function remoteCalls(ch: BroadcastChannel): (m: string, a?: unknown[], ba
   ch.addEventListener("message", (e: MessageEvent<Called>) => {
     const d = e.data;
     if (d?.t === "down") {
-      for (const [id, w] of waiting) if (w.took === d.by) waiting.delete(id), w.no(new Error("the editor tab was closed: open the project in a tab again"));
+      for (const [id, w] of waiting) if (w.took === d.by) waiting.delete(id), w.no(new Error("The editor tab was closed. Open the project in a tab again."));
       return;
     }
     if (d?.t !== "took" && d?.t !== "back" && d?.t !== "called") return;
@@ -163,7 +163,7 @@ export function remoteCalls(ch: BroadcastChannel): (m: string, a?: unknown[], ba
       const w = { took: null as string | null, backs: backs as ((...a: unknown[]) => void)[], ok, no };
       waiting.set(id, w);
       ch.postMessage({ t: "call", id, m, a } satisfies Ask);
-      setTimeout(() => !w.took && waiting.delete(id) && no(new Error("the editor tab didn't answer: keep the project open in a tab of its own")), TAKE_MS);
+      setTimeout(() => !w.took && waiting.delete(id) && no(new Error("The editor tab didn't respond. Keep the project open in its own tab.")), TAKE_MS);
     });
 }
 

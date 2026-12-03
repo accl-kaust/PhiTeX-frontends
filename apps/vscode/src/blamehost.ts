@@ -21,7 +21,7 @@ export function vscodeBlame(request: (op: object) => Promise<CoreRes>, session: 
   return {
     async blame(files, o) {
       const r = await request({ op: "blame", files, ...(o ? { ws: o.ws, moved: o.moved, skip: o.skip } : {}) });
-      return r.ok ? (r.json as unknown as BlameData) : (r.error ?? "no git history here");
+      return r.ok ? (r.json as unknown as BlameData) : (r.error ?? "No git history here");
     },
     glyphs: (k) => session.pageGlyphs(k),
     // (none (an extension host without the op, a main file not found): the files the pages show, the viewer's own fallback)

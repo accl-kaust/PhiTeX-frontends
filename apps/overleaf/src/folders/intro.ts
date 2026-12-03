@@ -41,9 +41,9 @@ export function folderTip(v: View, never: () => void): void {
     dismissOnOutside: true,
     header: [h("span", { class: "phitex-callout-icon", "aria-hidden": "true" }, icon("folder")), "New: folders for your projects"],
     body: [
-      "Sort your projects into ", h("b", {}, "nested folders"), ": drag a row onto a folder. They follow you to every browser you sign in on.",
+      "Sort your projects into ", h("b", {}, "nested folders"), ". Drag a project onto a folder to move it. Your folders appear in every browser you sign in on.",
       h("div", { class: "phitex-callout-demo phitex-folders-demo", "aria-hidden": "true" }, ...dropping()),
-      h("div", { class: "small phitex-callout-muted", style: "margin-top:6px" }, "From PhiTeX Instant, an unofficial browser extension: not an Overleaf feature."),
+      h("div", { class: "small phitex-callout-muted", style: "margin-top:6px" }, "From PhiTeX Instant, an unofficial browser extension. Not an Overleaf feature."),
     ],
     actions: [off, no, yes],
   });
@@ -88,13 +88,13 @@ export function searchTip(v: View, seen: () => void): void {
     pulse: null,
     width: 340,
     dismissOnOutside: true,
-    header: [h("span", { class: "phitex-callout-icon", "aria-hidden": "true" }, icon("search")), "Search that forgives"],
+    header: [h("span", { class: "phitex-callout-icon", "aria-hidden": "true" }, icon("search")), "Search that tolerates typos"],
     body: [
-      "Typos are fine, and folders are searched too. Narrow with filters, suggested as you type:",
+      "Typos are fine, and folder names are searched too. Narrow your search with filters, which are suggested as you type:",
       h("div", { class: "phitex-callout-demo", "aria-hidden": "true" },
         h("div", { class: "phitex-search-box" }, icon("search"), h("span", { class: "phitex-callout-typed", style: "--n: 12" }, "reserch @moh")),
         h("div", { class: "phitex-search-hit" }, icon("folder"), h("mark", {}, "Research"), h("span", { class: "phitex-search-owner" }, "Mohamed B."))),
-      h("ul", { class: "phitex-search-keys" }, key("@name", "owner"), key("#tag", "tag"), key("in:folder", "under a folder"), key("after:7d", "modified since"), key("status:", "its status"), key("-#tag", "not")),
+      h("ul", { class: "phitex-search-keys" }, key("@name", "owner"), key("#tag", "tag"), key("in:folder", "under a folder"), key("after:7d", "modified since"), key("status:", "status"), key("-#tag", "not")),
     ],
     actions: [no, yes],
   });
@@ -135,25 +135,25 @@ export function folderConsent(terms: Terms, exists = false): Promise<boolean> {
     license.replaceChildren(asIs(terms.license));
     const modal = h("div", { class: "modal fade show d-block project-list-modal", role: "dialog", "aria-modal": "true", "aria-labelledby": `${CONSENT}-title`, tabindex: "-1" },
       h("div", { class: "modal-dialog modal-dialog-centered modal-lg" }, h("div", { class: "modal-content" },
-        h("div", { class: "modal-header phitex-folders-head" }, h("h4", { class: "modal-title", id: `${CONSENT}-title` }, icon("folder"), exists ? " Folders: the terms, again" : " Folders: kept in a project of your own")),
+        h("div", { class: "modal-header phitex-folders-head" }, h("h4", { class: "modal-title", id: `${CONSENT}-title` }, icon("folder"), exists ? " Folders: accept the terms again" : " Folders are stored in a project of your own")),
         exists
           ? h("div", { class: "modal-body" },
-              h("p", {}, "You withdrew your acceptance of ", h("b", {}, "PhiTeX Instant"), "'s terms. Your folders are still there, in ", file(PROJECT_NAME), "; to change them, accept the terms again."),
+              h("p", {}, "You withdrew your acceptance of ", h("b", {}, "PhiTeX Instant"), "'s terms. Your folders are still saved in ", file(PROJECT_NAME), ". To change them, accept the terms again."),
               h("p", { class: "small text-muted" }, "Folders are part of ", h("b", {}, "PhiTeX Instant"), ", an unofficial, experimental browser extension, not made, endorsed or supported by Overleaf."),
               license,
               h("div", { class: "form-check" }, check, h("label", { class: "form-check-label", for: `${CONSENT}-check` }, AGREE)))
           : h("div", { class: "modal-body" },
           stage(),
           h("p", {}, "To keep your folders, ", h("b", {}, "one project is created in your Overleaf account: "), file(PROJECT_NAME), ". It holds ",
-            file("data/folders.json"), ": your folders' names, how they nest, which project is in which, and their statuses. ",
-            "Nothing of your projects is copied into it, no files and no text."),
+            file("data/folders.json"), ", which records your folder names, how they are nested, which projects are in each folder, and project statuses. ",
+            "None of your project files or text are copied into it."),
           h("ul", { class: "phitex-folders-points" },
-            h("li", {}, icon("devices"), h("span", {}, h("b", {}, "It follows you: "), "every browser you sign in to Overleaf on shows the same folders.")),
-            h("li", {}, icon("history"), h("span", {}, h("b", {}, "Every change is a version "), "in its History: restore an older one from there.")),
-            h("li", {}, icon("visibility"), h("span", {}, h("b", {}, "In your project list, as any project. "), "Its ", file("main.tex"), " explains it to whoever opens it. The extension's settings can hide it there. To remove everything, delete it.")),
-            h("li", {}, icon("lock"), h("span", {}, h("b", {}, "Only on overleaf.com: "), "the folders are read and saved there, by Overleaf's own requests, and sent nowhere else."))),
+            h("li", {}, icon("devices"), h("span", {}, h("b", {}, "Available everywhere: "), "every browser you sign in to Overleaf on shows the same folders.")),
+            h("li", {}, icon("history"), h("span", {}, h("b", {}, "Every change is saved as a version "), "in the project's History, so you can restore an older one.")),
+            h("li", {}, icon("visibility"), h("span", {}, h("b", {}, "It appears in your project list like any other project. "), "Its ", file("main.tex"), " explains what it is to anyone who opens it. You can hide it in the extension's settings. To remove everything, delete the project.")),
+            h("li", {}, icon("lock"), h("span", {}, h("b", {}, "Stays on overleaf.com: "), "folders are read and saved through Overleaf's own requests and are not sent anywhere else."))),
           ...(terms.accepted
-            ? [h("p", { class: "small text-muted mb-0" }, "Folders are part of ", h("b", {}, "PhiTeX Instant"), ", whose terms you accepted: unofficial, experimental, provided as is.")]
+            ? [h("p", { class: "small text-muted mb-0" }, "Folders are part of ", h("b", {}, "PhiTeX Instant"), ". You accepted its terms: it is unofficial, experimental and provided as is.")]
             : [
                 h("p", { class: "small text-muted" }, "Folders are part of ", h("b", {}, "PhiTeX Instant"), ", an unofficial, experimental browser extension, not made, endorsed or supported by Overleaf."),
                 license,

@@ -91,7 +91,7 @@ const FREEING_MS = 5000;
  * fit beside them.
  */
 const NO_MEMORY =
-  "Chrome wouldn't give PhiTeX the 2 GiB of memory it needs, probably because other Overleaf tabs using PhiTeX are holding it. Close one of them or switch it to Overleaf's PDF, then reload this tab.";
+  "Chrome couldn't give PhiTeX the 2 GiB of memory it needs, probably because other Overleaf tabs using PhiTeX are holding it. Close one of them or switch it to Overleaf's PDF, then reload this tab.";
 
 /** The core's size (pages), once started: what a document that outgrows it is told it had. */
 let pages = 0;

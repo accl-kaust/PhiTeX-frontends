@@ -142,7 +142,7 @@ export function mount(opts: MountOptions = {}): () => void {
       const n = Object.keys(folders.state.folders).length;
       const yes = await dialog({
         title: `Delete ${PROJECT_NAME}?`,
-        text: `Your folders (${n}) and the projects' statuses go with it: the project ${PROJECT_NAME} is moved to Overleaf's trash, where you can restore it to have them back, or delete it for good. Your projects themselves are not touched.`,
+        text: `This deletes your folders (${n}) and project statuses. The project ${PROJECT_NAME} will be moved to Overleaf's trash, where you can restore it to get them back or delete it permanently. Your projects themselves are not affected.`,
         ok: "Move to trash",
         danger: true,
       });
@@ -219,7 +219,7 @@ export function mount(opts: MountOptions = {}): () => void {
     async remove(id) {
       const sub = subtree(v.state, id).size - 1;
       const where = v.state.folders[id].parent ? `"${v.state.folders[v.state.folders[id].parent!].name}"` : "the top level";
-      const text = `Its projects${sub ? `, and those of the ${sub} folder${sub > 1 ? "s" : ""} inside it,` : ""} are kept: they move to ${where}.`;
+      const text = `Its projects${sub ? `, including those in the ${sub} folder${sub > 1 ? "s" : ""} inside it,` : ""} are not deleted. They will move to ${where}.`;
       if ((await dialog({ title: `Delete folder "${v.state.folders[id].name}"?`, text, ok: "Delete", danger: true })) === null) return;
       // (a folder deleted: its projects move up to its parent, as in a file manager)
       const parent = v.state.folders[id].parent;
@@ -319,7 +319,7 @@ export function mount(opts: MountOptions = {}): () => void {
   folders.onError = (e) =>
     dialog(e instanceof NewerFormat
       ? { title: "Update PhiTeX Instant", text: `${e.message} to change them.`, ok: "OK", cancel: false }
-      : { title: "Couldn't save the folders", text: `${e.message}. Your changes stay here, and are saved with the next one.`, ok: "OK", cancel: false });
+      : { title: "Couldn't save the folders", text: `${e.message}. Your changes are kept here and will be saved with your next change.`, ok: "OK", cancel: false });
   const unsubscribe = folders.subscribe((s) => {
     if (loaded) writeCache(s);
     update();

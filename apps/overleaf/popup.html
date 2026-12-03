@@ -45,7 +45,7 @@
 <header><img src="icons/icon48.png" alt=""><div><b>PhiTeX Instant</b><small>Unofficial · experimental · not part of Overleaf</small></div></header>
 
 <section>
-  <div class="row"><span>Enable on Overleaf<small>Off: Overleaf exactly as it is</small></span>
+  <div class="row"><span>Enable on Overleaf<small>When off, Overleaf looks exactly as usual</small></span>
     <label class="switch"><input type="checkbox" id="enabled"><i></i></label></div>
 </section>
 
@@ -53,23 +53,23 @@
   <h2>Preview</h2>
   <div class="row"><span>Opens with</span>
     <span class="seg" id="view"><button data-v="pdf">PDF</button><button data-v="phitex">⚡ Instant</button></span></div>
-  <div class="row stack"><span>Engine<small>Auto: what the project's preamble needs. LuaLaTeX: coming</small></span>
+  <div class="row stack"><span>Engine<small>Auto picks the engine the project's preamble needs. LuaLaTeX support is coming.</small></span>
     <span class="seg" id="engine"><button data-v="auto">Auto</button></span></div>
   <p class="note" id="enginenote" style="margin:0"></p>
-  <div class="row stack"><span>PDF highlight<small>In yellow. Cursor: the word you're at, always. Selection: what you select. Double-click: only on a double-click</small></span>
+  <div class="row stack"><span>PDF highlight<small>Highlights your position in yellow. Cursor: the word at your cursor. Selection: the text you select. Double-click: only when you double-click.</small></span>
     <span class="seg" id="follow"><button data-v="cursor">Cursor</button><button data-v="select">Selection</button><button data-v="dblclick">Double-click</button></span></div>
-  <div class="row"><span>Show collaborators on the PDF<small>Where each collaborator is, in their colour; the page never moves for them</small></span>
+  <div class="row"><span>Show collaborators on the PDF<small>Shows where each collaborator is, in their colour. The page never scrolls to follow them.</small></span>
     <label class="switch"><input type="checkbox" id="others"><i></i></label></div>
   <p class="note" id="viewnote" style="margin:0"></p>
 </section>
 
 <section>
   <h2>Project dashboard</h2>
-  <div class="row"><span>Folders<small>Nested folders for your projects, kept in your Overleaf project .phitex-data (made at your first folder, once you agree)</small></span>
+  <div class="row"><span>Folders<small>Organize your projects in nested folders. Folders are stored in an Overleaf project named .phitex-data, which is created when you make your first folder, after you agree.</small></span>
     <label class="switch"><input type="checkbox" id="folders"><i></i></label></div>
-  <div class="row"><span>Status column<small>Each project's status (idea, drafting, submitted, …), and sorting by status or tag</small></span>
+  <div class="row"><span>Status column<small>Shows each project's status, such as idea, drafting or submitted, and lets you sort by status or tag</small></span>
     <label class="switch"><input type="checkbox" id="status"><i></i></label></div>
-  <div class="row"><span>Hide .phitex-data<small>Leave the folders' own project out of your project list</small></span>
+  <div class="row"><span>Hide .phitex-data<small>Hide the project that stores your folders from your project list</small></span>
     <label class="switch"><input type="checkbox" id="hidedata"><i></i></label></div>
 </section>
 
@@ -77,23 +77,23 @@
   <h2>Package cache</h2>
   <div class="row"><span>TeX Live packages kept in this browser<small id="cachestats">Counting…</small></span>
     <button class="btn" id="cacheclear" disabled>Clear</button></div>
-  <div class="row"><span>Keep at most<small>Past it, the least recently used go first</small></span>
+  <div class="row"><span>Cache size limit<small>When the cache grows past this, the least recently used packages are removed first</small></span>
     <span class="seg" id="cachecap"><button data-v="100">100 MB</button><button data-v="300">300 MB</button><button data-v="1000">1 GB</button></span></div>
-  <div class="row"><span>Fetch common packages ahead<small id="aheadnote"></small><small>The ones most arXiv papers use, in the background: a first open needs no wait</small></span>
+  <div class="row"><span>Download common packages in advance<small id="aheadnote"></small><small>Downloads the packages most arXiv papers use in the background, so opening a project for the first time is faster</small></span>
     <label class="switch"><input type="checkbox" id="ahead"><i></i></label></div>
-  <div class="row"><span>Keep each project's engine state<small id="graphnote"></small><small>A project opened again builds only what changed since: nothing, if nothing did. At most 16 projects, 512 MB; the least recently opened go first</small></span>
+  <div class="row"><span>Remember each project's build state<small id="graphnote"></small><small>When you reopen a project, only what changed since is built again. Up to 16 projects and 512 MB are kept, and the least recently opened are removed first.</small></span>
     <label class="switch"><input type="checkbox" id="graph"><i></i></label></div>
 </section>
 
 <section>
   <h2>Tips</h2>
-  <div class="row"><span>Show the ⚡ Instant tip<small>On Overleaf's PDF, until turned off</small></span>
+  <div class="row"><span>Show the ⚡ Instant tip<small>Shown on Overleaf's PDF until you turn it off</small></span>
     <label class="switch"><input type="checkbox" id="tips"><i></i></label></div>
-  <div class="row"><span>Show the folders tip<small>On the project dashboard, until you have a folder</small></span>
+  <div class="row"><span>Show the folders tip<small>Shown on the project dashboard until you create a folder</small></span>
     <label class="switch"><input type="checkbox" id="folderstip"><i></i></label></div>
   <div class="row"><span>Show what's new after updates</span>
     <label class="switch"><input type="checkbox" id="news"><i></i></label></div>
-  <div class="btns" style="margin-top:6px"><button class="btn" id="whatsnew">What's new</button><button class="btn" id="tour">Take the tour</button><button class="btn" id="debuginfo" title="What a bug report needs: the extension, the browser, where the open Overleaf tab's start got to and its errors (no project text)">Copy debug info</button></div>
+  <div class="btns" style="margin-top:6px"><button class="btn" id="whatsnew">What's new</button><button class="btn" id="tour">Take the tour</button><button class="btn" id="debuginfo" title="Copies what a bug report needs: the extension and browser versions, how far the open Overleaf tab got while starting, and any errors. No project text is included.">Copy debug info</button></div>
   <div id="reportrow"></div>
   <p class="note" id="tabnote" style="margin:4px 0 0"></p>
 </section>
@@ -102,7 +102,7 @@
   <h2>Terms and reset</h2>
   <p class="terms" id="terms" style="margin:2px 0 6px"></p>
   <div class="btns"><button class="btn" id="withdraw">Withdraw consent</button>
-    <button class="btn danger" id="reset" title="Wipes its settings, terms and layout: as just installed">Reset extension</button></div>
+    <button class="btn danger" id="reset" title="Clears all settings, your acceptance of the terms and the layout, as if newly installed">Reset extension</button></div>
 </section>
 
 <footer><b>PhiTeX Instant for Overleaf (unofficial)</b> <span id="version"></span><br>

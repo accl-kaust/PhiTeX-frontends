@@ -99,7 +99,7 @@ export function compareHost(view: vscode.WebviewPanel, p: CompareProject): vscod
   }
 
   async function save(name: string, data: { text?: string; b64?: string }): Promise<void> {
-    const at = await vscode.window.showSaveDialog({ defaultUri: vscode.Uri.file(join(p.folder, name)), title: "PhiTeX: save the diff" });
+    const at = await vscode.window.showSaveDialog({ defaultUri: vscode.Uri.file(join(p.folder, name)), title: "PhiTeX: Save the diff" });
     if (!at) return;
     await writeFile(at.fsPath, data.b64 !== undefined ? Buffer.from(data.b64, "base64") : (data.text ?? ""));
   }

@@ -223,15 +223,15 @@ const panel = new Panel(
     header: true,
     words: {
       badge: watch ? "native" : "wasm",
-      badgeTitle: watch ? "The native engine (phitex watch): the document built as you type" : "The Wasm engine: PhiTeX in WebAssembly inside VS Code, the document built as you type",
+      badgeTitle: watch ? "Native engine (phitex watch): builds the document as you type" : "Wasm engine: PhiTeX in WebAssembly inside VS Code, building the document as you type",
       byline: "⚡ PhiTeX",
-      about: html`<b>⚡ PhiTeX</b>: the document built ${watch ? html`by <code>phitex watch</code>` : "inside VS Code"} as you type, its pages here. Nothing leaves this machine.
+      about: html`<b>⚡ PhiTeX</b> builds your document ${watch ? html`with <code>phitex watch</code>` : "inside VS Code"} as you type and shows the pages here. Nothing leaves this machine.
         <div class="about-foot">Free software (AGPL-3.0-only, <a id="license" target="_blank" rel="noopener">full license</a>),
         provided as is, without any warranty.</div>`,
       realPdf: "",
-      stopped: "The build stopped: its problems are listed above.",
-      notReady: "This engine does not run here yet.",
-      openFailed: "Close the preview and open it again to retry.",
+      stopped: "The build stopped. The problems are listed above.",
+      notReady: "",
+      openFailed: "Close the preview and open it again to try again.",
       reading: watch ? "Reading the document from phitex watch." : "Reading the project.",
       keptIn: "this machine",
       preparing: "",
@@ -259,50 +259,50 @@ async function vscodeSettings(): Promise<SettingsGroup[]> {
   const c = r.json ?? {};
   const set = (key: string) => async (value?: boolean | string | number) => {
     const res = await relay.request({ op: "vsc-set", key, value });
-    return res.ok ? undefined : (res.error ?? "not saved");
+    return res.ok ? undefined : (res.error ?? "Not saved");
   };
   const open = (key: string) => () => up({ t: "cmd", cmd: "workbench.action.openSettings", args: [`phitex.${key}`] });
   const cores = Number(c.cores ?? 1);
   const wset = (k: string) => async (v?: boolean | string) => {
     const res = await relay.request({ op: "prefs", set: { [k]: v } });
-    return res.ok ? undefined : (res.error ?? "not saved");
+    return res.ok ? undefined : (res.error ?? "Not saved");
   };
   const p = w?.ok ? (w.json ?? {}) : null;
-  const wtoggle = (id: string, label: string, help: string): SettingRow => ({ id: `w-${id}`, label, help, kind: "toggle", value: !!p?.[id], disabled: p ? undefined : "phitex watch did not answer", set: wset(id) });
+  const wtoggle = (id: string, label: string, help: string): SettingRow => ({ id: `w-${id}`, label, help, kind: "toggle", value: !!p?.[id], disabled: p ? undefined : "phitex watch did not respond", set: wset(id) });
   return [
     {
       title: "Preview",
       rows: [
-        { id: "v-follow", label: "Highlight follows", help: "Where your editor is, on the page: as the cursor moves, what you select, or a double-click alone", kind: "choice", options: [["cursor", "Cursor"], ["selection", "Selection"], ["dblclick", "Double-click"]], value: String(c.follow ?? "cursor"), set: set("follow") },
+        { id: "v-follow", label: "Highlight follows", help: "When the page highlights your editor's position: as the cursor moves, when you select text, or only when you double-click", kind: "choice", options: [["cursor", "Cursor"], ["selection", "Selection"], ["dblclick", "Double-click"]], value: String(c.follow ?? "cursor"), set: set("follow") },
       ],
     },
     {
       title: "Project",
       rows: [
-        { id: "v-tex", label: "Engine", help: "What the project needs: a % !TEX program line in its main file, else its preamble", kind: "choice", options: [["auto", "Auto"], ["pdflatex", "pdfLaTeX"], ["xelatex", "XeLaTeX"]], value: String(c.texEngine ?? "auto"), set: set("texEngine") },
+        { id: "v-tex", label: "Engine", help: "Auto uses the % !TEX program line in the main file if there is one, and otherwise picks the engine the preamble needs", kind: "choice", options: [["auto", "Auto"], ["pdflatex", "pdfLaTeX"], ["xelatex", "XeLaTeX"]], value: String(c.texEngine ?? "auto"), set: set("texEngine") },
       ],
     },
     {
       title: "Builds",
       rows: [
-        { id: "v-engine", label: "Engine backend", help: "Wasm: PhiTeX in WebAssembly inside VS Code. Native: the phitex command on this machine (phitex watch). From the preview's next open", kind: "choice", options: [["builtin", "Wasm"], ["phitex watch", "Native"]], value: String(c.engine ?? "builtin"), set: set("engine") },
+        { id: "v-engine", label: "Engine backend", help: "Wasm runs PhiTeX in WebAssembly inside VS Code. Native runs the phitex command on this machine (phitex watch). Takes effect the next time you open the preview.", kind: "choice", options: [["builtin", "Wasm"], ["phitex watch", "Native"]], value: String(c.engine ?? "builtin"), set: set("engine") },
         {
           id: "v-threads",
           label: "Threads",
-          help: "From the preview's next open. Automatic: the Wasm engine one per core (at most 4), the native engine one. The output is the same at any count",
+          help: "Takes effect the next time you open the preview. Automatic uses one thread per core (up to 4) for the Wasm engine and one thread for the native engine. The output is the same with any number of threads.",
           kind: "select",
           options: [["0", `Automatic (at most ${Math.min(4, cores)})`], ...Array.from({ length: cores }, (_, i): [string, string] => [String(i + 1), String(i + 1)])],
           value: String(c.threads ?? 0),
           set: (v) => set("threads")(Number(v)),
         },
-        { id: "v-path", label: "The phitex command", help: "phitex.path, for the native engine", kind: "action", button: c.path ? String(c.path) : "phitex", set: open("path") },
-        { id: "v-graph", label: "Keep the engine's state", help: watch ? "phitex.graph: the Wasm engine's. The native engine keeps its own (phitex config graph)" : "phitex.graph: each document's state kept between sessions, so reopening it builds only what changed", kind: "toggle", value: c.graph !== false, set: set("graph") },
-        { id: "v-trace", label: "Trace", help: "What the preview does, each request and page with its time, in the PhiTeX output", kind: "toggle", value: c.trace === true, set: set("trace") },
-        ...(watch ? [wtoggle("watch-write", "Write the PDF into the folder", "phitex watch: after each build, the PDF with its .synctex.gz. From the next watch on."), wtoggle("synctex", "SyncTeX file with a written PDF", "JOB.synctex.gz beside the PDF, for a PDF viewer's jumps")] : []),
+        { id: "v-path", label: "phitex command", help: "The phitex.path setting, used by the native engine", kind: "action", button: c.path ? String(c.path) : "phitex", set: open("path") },
+        { id: "v-graph", label: "Remember build state", help: watch ? "The phitex.graph setting applies to the Wasm engine. The native engine has its own setting (phitex config graph)." : "Remember each document's build state between sessions, so reopening it only rebuilds what changed (phitex.graph)", kind: "toggle", value: c.graph !== false, set: set("graph") },
+        { id: "v-trace", label: "Trace", help: "Log every request and page, with timings, to the PhiTeX output", kind: "toggle", value: c.trace === true, set: set("trace") },
+        ...(watch ? [wtoggle("watch-write", "Write the PDF to the folder", "After each build, phitex watch writes the PDF and its .synctex.gz to the folder. Takes effect the next time phitex watch starts."), wtoggle("synctex", "Write a SyncTeX file with the PDF", "Writes JOB.synctex.gz next to the PDF so PDF viewers can jump to the source.")] : []),
       ],
     },
-    { title: "Packages", rows: [{ id: "v-cache", label: "Cache", help: "The packages and formats kept on this machine: listed with their sizes, one or all cleared", kind: "action", button: "Clear cache…", set: () => up({ t: "cmd", cmd: "phitex.clearCache" }) }] },
-    { title: "Updates and tips", rows: watch ? [wtoggle("update-check", "Say when a newer PhiTeX is out", "phitex watch asks once a day")] : [] },
+    { title: "Packages", rows: [{ id: "v-cache", label: "Cache", help: "Shows the stored packages and formats with their sizes, and lets you clear one cache or all of them", kind: "action", button: "Clear cache…", set: () => up({ t: "cmd", cmd: "phitex.clearCache" }) }] },
+    { title: "Updates and tips", rows: watch ? [wtoggle("update-check", "Tell me when a new PhiTeX version is out", "phitex watch checks once a day")] : [] },
   ];
 }
 

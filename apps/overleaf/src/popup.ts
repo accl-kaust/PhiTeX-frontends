@@ -39,7 +39,7 @@ async function render(): Promise<void> {
   enabled.onchange = () => chrome.storage.local.set({ enabled: enabled.checked });
   seg("view", s.view === "phitex" ? "phitex" : "pdf", (v) => {
     void chrome.storage.local.set({ view: v });
-    $("viewnote").textContent = v === "phitex" && !accepted ? "⚡ Instant asks you to accept its terms first, in Overleaf." : "";
+    $("viewnote").textContent = v === "phitex" && !accepted ? "⚡ Instant will ask you to accept its terms in Overleaf first." : "";
   });
   seg("follow", (s.follow as string | undefined) ?? "cursor", (v) => void chrome.storage.local.set({ follow: v }));
   // (the engines that run, from ENGINES: one not ready yet is not offered, and a choice of it made before reads as Auto)
@@ -48,11 +48,11 @@ async function render(): Promise<void> {
   // (projects given their own engine, from the card's buttons: they keep it; cleared here)
   const own = Object.keys((s.engines as Record<string, string> | undefined) ?? {}).length;
   const note = $("enginenote");
-  note.textContent = own ? `${own} project${own === 1 ? " has" : "s have"} its own engine. ` : "";
+  note.textContent = own ? `${own} project${own === 1 ? " has its" : "s have their"} own engine setting. ` : "";
   if (own) {
     const b = document.createElement("button");
     b.className = "btn";
-    b.textContent = "Use this setting for all";
+    b.textContent = "Use this setting for all projects";
     b.onclick = async () => {
       await chrome.storage.local.remove("engines");
       void render();
@@ -83,8 +83,8 @@ async function render(): Promise<void> {
   news.checked = !s.newsOff;
   news.onchange = () => chrome.storage.local.set({ newsOff: !news.checked });
   $("terms").textContent = accepted
-    ? "Accepted: unofficial, experimental, as is, no warranty, at your own risk."
-    : "Not accepted yet: ⚡ Instant asks before its first use.";
+    ? "You accepted that this extension is unofficial, experimental and provided as is, without warranty, at your own risk."
+    : "Not accepted yet. ⚡ Instant will ask before you first use it.";
   $("terms").className = `terms${accepted ? "" : " warn"}`;
   const withdraw = $<HTMLButtonElement>("withdraw");
   withdraw.disabled = !accepted;
@@ -102,14 +102,14 @@ async function render(): Promise<void> {
       window.close();
     };
   }
-  $("tabnote").textContent = tab ? "" : "Open an Overleaf project to see these.";
+  $("tabnote").textContent = tab ? "" : "Open an Overleaf project to use these.";
   // (for a bug report, whatever state the tab is in: its own lines, or, with no Overleaf
   // project open (or its page not answering), the extension's and the browser's)
   const dbg = $<HTMLButtonElement>("debuginfo");
   const info = async () => {
     const m = chrome.runtime.getManifest();
     const own = `PhiTeX Instant ${m.version_name ?? m.version}\nbrowser: ${navigator.userAgent}\n`;
-    const fromTab = tab?.id ? ((await chrome.tabs.sendMessage(tab.id, { type: "phitex-debug-info" }).catch((e: unknown) => `${own}the Overleaf tab didn't answer: ${e}\n`)) as string | undefined) : undefined;
+    const fromTab = tab?.id ? ((await chrome.tabs.sendMessage(tab.id, { type: "phitex-debug-info" }).catch((e: unknown) => `${own}the Overleaf tab didn't respond: ${e}\n`)) as string | undefined) : undefined;
     return fromTab ?? `${own}no Overleaf project open in this tab\n`;
   };
   // (and how to send it: a GitHub issue or an email, drafted with it, sent by the person)
@@ -152,7 +152,7 @@ async function cacheStats(): Promise<void> {
   for (const m of all.values()) bytes += m.bytes;
   const mb = (b: number) => (b < 10 * 1048576 ? (b / 1048576).toFixed(1) : String(Math.round(b / 1048576)));
   const cap = await capBytes().catch(() => DEFAULT_CAP_MB * 1048576);
-  out.textContent = all.size ? `${all.size} packs, ${mb(bytes)} of ${mb(cap)} MB · fetched once, reused offline` : "Empty: packages are fetched as documents need them";
+  out.textContent = all.size ? `${all.size} packs, ${mb(bytes)} of ${mb(cap)} MB. Downloaded once and reused offline.` : "Empty. Packages are downloaded as documents need them.";
   seg("cachecap", String(Math.round(cap / 1048576)), (v) => void kvSet("capMB", +v).then(() => evict()).then(cacheStats));
   const sw = $<HTMLInputElement>("ahead");
   sw.checked = !(await kvGet<boolean>("aheadOff").catch(() => false));
@@ -162,7 +162,7 @@ async function cacheStats(): Promise<void> {
     void cacheStats();
   };
   const { ahead: a } = (await chrome.storage.local.get("ahead")) as { ahead?: Ahead };
-  aheadNote.textContent = !sw.checked || !a?.total ? "" : a.state === "full" ? `${a.have} of ${a.total} fetched: the rest past the cap` : a.have >= a.total ? `All ${a.total} ready` : `${a.have} of ${a.total} ready${a.state === "running" ? ", fetching…" : ""}`;
+  aheadNote.textContent = !sw.checked || !a?.total ? "" : a.state === "full" ? `${a.have} of ${a.total} downloaded. The rest would exceed the size limit.` : a.have >= a.total ? `All ${a.total} ready` : `${a.have} of ${a.total} ready${a.state === "running" ? ", downloading…" : ""}`;
   // (the projects' engine states, graphs.ts: on by default; off drops them)
   const graph = $<HTMLInputElement>("graph");
   graph.checked = await graphsOn(platform().kv);

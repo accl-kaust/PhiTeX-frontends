@@ -283,14 +283,14 @@ function placeholderOf(v: View): string {
 
 /** The language, each part with examples (taken into the box at a click), the search's help. */
 const SYNTAX: [string, string, string[]][] = [
-  ["words", "names, forgiving: a slip, letters skipped, a folder's name", ["reserch", "splt lerning"]],
-  ["@name\nowner:", "who owns it; @me, your own", ["@me", "owner:me"]],
+  ["words", "project or folder names; typos and skipped letters are fine", ["reserch", "splt lerning"]],
+  ["@name\nowner:", "the owner; @me means you", ["@me", "owner:me"]],
   ["#tag\ntag:", "an Overleaf tag", ["#thesis"]],
-  ["in:", "under a folder (any depth); quotes keep spaces", ["in:Research", 'in:"Split Learning"']],
+  ["in:", "in a folder, at any depth; use quotes for names with spaces", ["in:Research", 'in:"Split Learning"']],
   ["status:", "the project's status", ["status:draft"]],
-  ["after:\nbefore:", "last modified: a date, a month, a year, today, yesterday, or how long ago (7d 2w 6m 1y)", ["after:7d", "before:2026-09", "after:yesterday"]],
-  ["is:", "yours, or shared with you", ["is:mine", "is:shared"]],
-  ["-", "not this", ["-@me", "-#archive"]],
+  ["after:\nbefore:", "last modified: a date, month or year, today, yesterday, or a time ago such as 7d, 2w, 6m or 1y", ["after:7d", "before:2026-09", "after:yesterday"]],
+  ["is:", "yours or shared with you", ["is:mine", "is:shared"]],
+  ["-", "exclude", ["-@me", "-#archive"]],
   ["a,b", "either one", ["#thesis,paper"]],
 ];
 
@@ -327,7 +327,7 @@ function suggestions(v: View, box: HTMLElement, input: HTMLInputElement, mirror:
   };
   // (the help: the language's parts, their examples; a click on one adds it to the query)
   const help = h("div", { class: "dropdown-menu show olf-search-help", role: "dialog", "aria-label": "Search syntax" },
-    h("div", { class: "olf-search-help-head" }, "Search syntax", h("small", {}, "click an example to add it")),
+    h("div", { class: "olf-search-help-head" }, "Search syntax", h("small", {}, "Click an example to add it")),
     ...SYNTAX.map(([key, what, examples]) => h("div", { class: "olf-search-help-row" },
       h("code", { class: "olf-search-help-key" }, key),
       h("span", { class: "olf-search-help-what" }, what),
@@ -346,7 +346,7 @@ function suggestions(v: View, box: HTMLElement, input: HTMLInputElement, mirror:
         };
         return b;
       })))),
-    h("div", { class: "olf-search-help-foot" }, h("kbd", {}, "↑"), h("kbd", {}, "↓"), " choose a suggestion · ", h("kbd", {}, "Tab"), " take it · ", h("kbd", {}, "Esc"), " close, then clear"));
+    h("div", { class: "olf-search-help-foot" }, h("kbd", {}, "↑"), h("kbd", {}, "↓"), " choose a suggestion · ", h("kbd", {}, "Tab"), " accept it · ", h("kbd", {}, "Esc"), " close, then clear"));
   const showHelp = () => {
     close();
     box.append(help);
@@ -364,7 +364,7 @@ function suggestions(v: View, box: HTMLElement, input: HTMLInputElement, mirror:
   const draw = () => {
     if (!listed() || document.activeElement !== input) return void menu.remove();
     hideHelp();
-    const hint = h("button", { type: "button", class: "olf-suggest-hint", tabindex: "-1" }, h("span", {}, "↑↓ choose · Tab take"), h("span", { class: "olf-suggest-more" }, icon("help"), "Syntax"));
+    const hint = h("button", { type: "button", class: "olf-suggest-hint", tabindex: "-1" }, h("span", {}, "↑↓ choose · Tab accept"), h("span", { class: "olf-suggest-more" }, icon("help"), "Syntax"));
     hint.onmousedown = (e) => {
       e.preventDefault();
       showHelp();

@@ -27,8 +27,8 @@ export const NEWS: News[] = [
     date: "2026-11-17",
     title: "Compare, rethought",
     items: [
-      "Compare reads like your document: figures, tables, pictures and equations change as whole pieces or row by row, a replaced image sits beside the old one, and a citation shows just the references that changed.",
-      "Blame, beside Compare: see who last changed each line, right on the pages, by age, by author, or since a version you pick.",
+      "Compare follows your document's structure. Figures, tables, pictures and equations are compared as whole pieces or row by row, a replaced image appears next to the old one, and citations show only the references that changed.",
+      "Blame, next to Compare, shows who last changed each line right on the pages, coloured by author or age, or since a version you pick.",
       "Fixed: projects open in Firefox again.",
     ],
   },
@@ -37,13 +37,13 @@ export const NEWS: News[] = [
     date: "2026-11-17",
     title: "Reopening in an instant",
     items: [
-      "Opening a project again is fast: \u26a1 Instant keeps what it built and starts from there, often well under a second where it took several.",
-      "Your recent projects come first in the folder view, with the folder each one is in.",
-      "Compare works in Firefox again.",
-      "Citation cards link the DOI: click it to open the paper.",
+      "Reopening a project is fast. \u26a1 Instant keeps what it built and continues from there, often in well under a second instead of several.",
+      "Your recent projects appear first in the folder view, along with the folder each one is in.",
+      "Fixed: Compare works in Firefox again.",
+      "Citation cards link to the DOI, so you can click it to open the paper.",
       "The contents panel shows the page numbers your document prints, like iv or A-3.",
-      "Double-click and selection land on the right text in floats on later pages.",
-      "If \u26a1 Instant can't start, it tells you where it stopped and why, instead of waiting on \u201cReading the project\u201d. Copy debug info works even then.",
+      "Fixed: double-click and selection land on the right text in floats on later pages.",
+      "If \u26a1 Instant can't start, it tells you where it stopped and why instead of waiting on \u201cReading the project\u201d, and Copy debug info still works.",
     ],
   },
   {
@@ -51,10 +51,10 @@ export const NEWS: News[] = [
     date: "2026-11-15",
     title: "Zoom and Colour lines",
     items: [
-      "Zoom into a link's preview: Ctrl+scroll, a pinch, or its magnifier buttons. Pinned, it keeps its zoom, and you drag to look around.",
-      "Colour lines: a reading aid that shades each line in its own colour, so your eyes don't lose their place. It has its own Settings tab, and keeps two columns apart.",
-      "j and k glide while held, and J and K zoom smoothly, as the wheel does.",
-      "Ironed out bugs.",
+      "Zoom into a link preview with Ctrl+scroll, a pinch or its magnifier buttons. A pinned preview keeps its zoom, and you can drag to look around.",
+      "Colour lines: a reading aid that shades each line in its own colour so your eyes don't lose their place. It has its own Settings tab and handles two-column layouts.",
+      "Holding j or k scrolls smoothly, and J and K zoom smoothly like the mouse wheel.",
+      "Bug fixes.",
     ],
   },
   {
@@ -62,9 +62,9 @@ export const NEWS: News[] = [
     date: "2026-11-12",
     title: "Fixes",
     items: [
-      "A citation's card shows the work it cites. In 1.0.0 it could show the entry before it.",
-      "After a keystroke, the status shows how long the page took (\u201cBuilt · 35 ms\u201d), never an older, longer wait.",
-      "Bad Apple plays from its first frame, and a loading animation you just picked plays the next time you open a document.",
+      "Fixed: a citation's card shows the work it cites, not the entry before it.",
+      "Fixed: after a keystroke, the status shows how long that page took (\u201cBuilt · 35 ms\u201d), not an older, longer wait.",
+      "Fixed: Bad Apple plays from its first frame, and a newly picked loading animation plays the next time you open a document.",
     ],
   },
   {

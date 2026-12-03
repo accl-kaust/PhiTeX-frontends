@@ -150,7 +150,7 @@ async function start(doc: string): Promise<{ core: Core; session: CoreSession }>
       },
       stored: (key) => storedFor(doc, key),
       // (refused, as "not found", until minted's runner is loaded)
-      shell: (command, files) => (runner ? runOn(runner, command, files) : { status: 127 << 8, wrote: [], removed: [], why: mintedFailed ? `minted's runner failed to load: ${mintedFailed}` : "minted's runner is not loaded (the project did not load minted when it opened)" }),
+      shell: (command, files) => (runner ? runOn(runner, command, files) : { status: 127 << 8, wrote: [], removed: [], why: mintedFailed ? `minted's runner failed to load: ${mintedFailed}` : "minted's runner is not loaded because the project didn't use minted when it was opened" }),
     },
     store: {
       get: async (key) => storedFor(doc, key),

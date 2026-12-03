@@ -10,7 +10,7 @@ export const ISSUES = "https://github.com/accl-kaust/PhiTeX/issues/new";
 export const MAIL = "flinner@nand.sh";
 /** The longest link drafted with the debug info in it; past it, the clipboard (GitHub refuses URLs over ~8 KB, mail apps cut far shorter). */
 const MAX_ISSUE_URL = 7000, MAX_MAILTO = 1800;
-const PASTE = "(The debug info is on your clipboard: paste it here.)";
+const PASTE = "(The debug info is on your clipboard. Please paste it here.)";
 
 /** The two drafts for `info` (the debug info), and whether each needs it pasted from the clipboard. */
 export function reportLinks(info: string, title = "Overleaf: PhiTeX Instant problem"): { issue: string; mail: string; issuePaste: boolean; mailPaste: boolean } {
@@ -43,7 +43,7 @@ export function reportRow(info: () => Promise<string>, title?: string): HTMLElem
   issue.rel = "noopener";
   note.className = "phx-report-note";
   note.style.opacity = ".75";
-  note.textContent = "Each opens a draft with the debug info for you to read first. Nothing is sent until you send it.";
+  note.textContent = "Both open a draft with the debug info so you can review it first. Nothing is sent until you send it.";
   row.append("Report this: ", issue, " · ", mail, note);
   const fill = async () => {
     const l = reportLinks(await info(), title);
@@ -58,7 +58,7 @@ export function reportRow(info: () => Promise<string>, title?: string): HTMLElem
     const { l, text } = await fill();
     if (which === "issue" ? l.issuePaste : l.mailPaste) {
       await navigator.clipboard.writeText(text).catch(() => undefined);
-      note.textContent = "The debug info is too long for a link: it is on your clipboard, paste it into the draft.";
+      note.textContent = "The debug info is too long for a link, so it was copied to your clipboard. Paste it into the draft.";
     }
     window.open(which === "issue" ? l.issue : l.mail, "_blank", "noopener");
   };

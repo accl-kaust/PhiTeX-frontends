@@ -259,7 +259,7 @@ export function overleafHistory(o: OverleafChangesHost): { blame: BlameHost; cha
       } finally {
         off?.();
       }
-      if (!r.version) return "No history yet: the project's edits show here once Overleaf has saved them";
+      if (!r.version) return "No history yet. The project's edits will show up here once Overleaf has saved them.";
       const moved = opts?.moved !== "mover";
       const skip = new Set(opts?.skip ?? []);
       const commits: BlameCommit[] = [];
@@ -308,7 +308,7 @@ export function overleafHistory(o: OverleafChangesHost): { blame: BlameHost; cha
   const sessionOf = (v: number) => h.updates.find((u) => u.fromV < v && v <= u.toV);
   const changes: Omit<ChangesHost, "diff"> = {
     words: { commit: "version", hashes: false },
-    tree: { title: "Your edits now", detail: "The editor's text, with what Overleaf has not saved to its history yet" },
+    tree: { title: "Your edits now", detail: "The text in the editor, including edits Overleaf hasn't saved to its history yet" },
     lastVisit: () => {
       const v = o.lastVisit();
       const u = v === null ? undefined : sessionOf(v);

@@ -33,7 +33,7 @@ const stub = (body: string) => {
 test("a missing phitex: said in words, where it was looked for", async () => {
   const n = await probeNative("/nowhere/phitex");
   assert.equal(n.ok, false);
-  assert.match(nativeProblem(n as never), /no phitex at \/nowhere\/phitex \(the setting phitex\.path\)/);
+  assert.match(nativeProblem(n as never), /phitex was not found at \/nowhere\/phitex, the location set in phitex\.path/);
   const m = await probeNative("phitex-surely-not-installed");
   assert.match(nativeProblem(m as never), /no "phitex-surely-not-installed" command on the PATH/);
 });

@@ -417,9 +417,9 @@ export class ProjectHistory {
   }
 
   private async get<T>(u: string): Promise<T> {
-    if (this.abort.signal.aborted) throw new Error("the project was left");
+    if (this.abort.signal.aborted) throw new Error("You left the project");
     const r = await this.fetcher(`${this.base()}${u}`, { credentials: "include" });
-    if (!r.ok) throw new Error(`Overleaf answered ${r.status} for ${u.replace(/\?.*/, "")}`);
+    if (!r.ok) throw new Error(`Overleaf returned ${r.status} for ${u.replace(/\?.*/, "")}`);
     return (await r.json()) as T;
   }
 
@@ -481,7 +481,7 @@ export class ProjectHistory {
   private async blob(hash: string): Promise<string | null> {
     if (this.blobs.has(hash)) return this.blobs.get(hash)!;
     const r = await this.fetcher(`${this.base()}/blob/${hash}`, { credentials: "include" });
-    if (!r.ok) throw new Error(`Overleaf answered ${r.status} for a file's first text`);
+    if (!r.ok) throw new Error(`Overleaf returned ${r.status} for a file's first version`);
     const bytes = new Uint8Array(await r.arrayBuffer());
     let text: string | null;
     try {
@@ -528,7 +528,7 @@ export class ProjectHistory {
     let tick = performance.now();
     const snapshot = async (v: number) => {
       const z = await this.fetcher(`${this.base()}/version/${v}/zip`, { credentials: "include" });
-      if (!z.ok) throw new Error(`Overleaf answered ${z.status} for version ${v}`);
+      if (!z.ok) throw new Error(`Overleaf returned ${z.status} for version ${v}`);
       return (await readZip(await z.arrayBuffer())).files;
     };
     const apply = async () => {
@@ -537,7 +537,7 @@ export class ProjectHistory {
         if (performance.now() - tick > 12) {
           this.say(`Working out who wrote each character… ${r.version.toLocaleString()} of ${total().toLocaleString()} edits`, r.version, total());
           await new Promise((ok) => setTimeout(ok, 0));
-          if (this.abort.signal.aborted) throw new Error("the project was left");
+          if (this.abort.signal.aborted) throw new Error("You left the project");
           tick = performance.now();
         }
       }

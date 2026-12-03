@@ -2,7 +2,7 @@
   "name": "phitex",
   "displayName": "PhiTeX ⚡ Instant LaTeX Preview",
   "icon": "icon.png",
-  "description": "Instant LaTeX preview: pages update as you type, typeset by PhiTeX in VS Code itself.",
+  "description": "Instant LaTeX preview: pages update as you type, built by PhiTeX right inside VS Code.",
   "version": "1.0.4",
   "publisher": "accl-kaust",
   "license": "AGPL-3.0-only",
@@ -35,7 +35,7 @@
   "capabilities": {
     "untrustedWorkspaces": {
       "supported": "limited",
-      "description": "In Restricted Mode the Wasm engine (PhiTeX in WebAssembly, sandboxed in VS Code) previews the folder; the native engine (phitex watch), which runs TeX on your machine, does not run. A folder's own phitex.path and phitex.engine are ignored there.",
+      "description": "In Restricted Mode, the preview uses the Wasm engine, which runs PhiTeX in WebAssembly sandboxed inside VS Code. The native engine (phitex watch) runs TeX on your machine, so it is disabled. The folder's own phitex.path and phitex.engine settings are ignored.",
       "restrictedConfigurations": [
         "phitex.path",
         "phitex.engine"
@@ -145,21 +145,21 @@
           ],
           "default": "builtin",
           "markdownEnumDescriptions": [
-            "The engine inside VS Code (WebAssembly): nothing to install, pages updated as you type.",
-            "The native engine: the `phitex` command's own `phitex watch`, faster on large documents; pages updated when a file is saved (turn on auto-save)."
+            "Runs inside VS Code (WebAssembly). Nothing to install, and pages update as you type.",
+            "Runs `phitex watch` from the `phitex` command. Faster on large documents. Pages update when a file is saved, so turn on auto-save."
           ],
-          "description": "Which engine typesets the preview."
+          "description": "Which engine builds the preview."
         },
         "phitex.path": {
           "type": "string",
           "scope": "machine",
           "default": "phitex",
-          "description": "The phitex command (for the native engine): a name on the PATH or a full path."
+          "description": "The phitex command used by the native engine: a name on your PATH or a full path."
         },
         "phitex.trace": {
           "type": "boolean",
           "default": false,
-          "markdownDescription": "Write what the preview does (each request, page drawn and event, with its time) to the PhiTeX output: for a bug report."
+          "markdownDescription": "Log every request, page drawn and event, with timings, to the PhiTeX output. Useful for bug reports."
         },
         "phitex.texEngine": {
           "type": "string",
@@ -169,28 +169,28 @@
             "xelatex"
           ],
           "enumDescriptions": [
-            "What the project needs: a `% !TEX program = …` comment in its main file, else XeLaTeX when its preamble loads fontspec, unicode-math, polyglossia and the like, else pdfLaTeX.",
-            "pdfLaTeX for every project (a `% !TEX program` comment still wins).",
-            "XeLaTeX for every project (a `% !TEX program` comment still wins)."
+            "Use what the project needs: the `% !TEX program = …` comment in its main file if there is one, XeLaTeX if its preamble loads packages such as fontspec, unicode-math or polyglossia, and pdfLaTeX otherwise.",
+            "Use pdfLaTeX for every project. A `% !TEX program` comment still takes precedence.",
+            "Use XeLaTeX for every project. A `% !TEX program` comment still takes precedence."
           ],
           "default": "auto",
-          "markdownDescription": "The TeX engine the Wasm engine typesets with. A `% !TEX program = …` comment in the main file wins over this. (The native engine chooses its own.)"
+          "markdownDescription": "The TeX engine the Wasm engine uses. A `% !TEX program = …` comment in the main file takes precedence. The native engine chooses its own."
         },
         "phitex.main": {
           "type": "string",
           "default": "",
-          "markdownDescription": "The project's main `.tex` file, relative to its folder. Empty: a `% !TEX root` in the open file, else the folder's only file with `\\documentclass`; with several, the preview builds the likeliest and asks which over its pages (pick there, in the preview's ⚙ Settings, or with **PhiTeX: Choose main file…**), remembered for the folder."
+          "markdownDescription": "The project's main `.tex` file, relative to its folder. If empty, PhiTeX uses the `% !TEX root` comment in the open file, or else the folder's only file with `\\documentclass`. If there are several, the preview builds the most likely one and asks you to confirm it above the pages. You can choose there, in the preview's ⚙ Settings, or with **PhiTeX: Choose main file…**. Your choice is remembered for the folder."
         },
         "phitex.threads": {
           "type": "integer",
           "default": 0,
           "minimum": 0,
-          "markdownDescription": "The engine's threads. `0`: the Wasm engine one per core of this machine, at most 4 (more are capped at 4 for now); the watch (`phitex` on your PATH) one thread."
+          "markdownDescription": "The number of engine threads. With `0`, the Wasm engine uses one thread per core, up to 4 for now, and the native engine (`phitex` on your PATH) uses one thread."
         },
         "phitex.graph": {
           "type": "boolean",
           "default": true,
-          "markdownDescription": "Keep each document's engine state between sessions (the Wasm engine; for the native engine, `phitex config graph`). Reopening a document then builds only what changed since you closed it: nothing, if nothing did. Kept in this workspace's storage, at most 16 documents."
+          "markdownDescription": "Remember each document's build state between sessions, so reopening a document only rebuilds what changed since you closed it. Applies to the Wasm engine. For the native engine, use `phitex config graph`. Stored in this workspace's storage, for up to 16 documents."
         },
         "phitex.follow": {
           "type": "string",
@@ -201,11 +201,11 @@
           ],
           "default": "cursor",
           "markdownEnumDescriptions": [
-            "The words at the cursor are marked on the page, whenever it rests.",
-            "Only what you select is marked.",
-            "Nothing is marked as you move; a double-click on a page opens its source."
+            "Highlight the words at the cursor whenever it stops moving.",
+            "Highlight only the text you select.",
+            "Don't highlight as you move. Double-click a page to open its source."
           ],
-          "description": "What the pages mark of where you are in the source."
+          "description": "When the pages highlight your position in the source."
         },
         "phitex.darkPdf": {
           "type": "string",
@@ -215,24 +215,24 @@
             "theme"
           ],
           "enumDescriptions": [
-            "Pages as they are",
-            "Darker pages; it inverts figures and photos too",
-            "Dark when VS Code's theme is"
+            "Normal pages",
+            "Dark pages. Figures and photos are inverted too.",
+            "Dark pages when VS Code uses a dark theme"
           ],
           "default": "off",
-          "description": "The preview's dark pages."
+          "description": "Show the preview's pages in dark colours."
         },
         "phitex.opening": {
           "type": "string",
           "default": "random",
           "pattern": "^(random|all|off|(phitex|terminal|win98|mac9|dos|typewriter|plane|ink|tetris|glyphs|kaust|badapple)(,(phitex|terminal|win98|mac9|dos|typewriter|plane|ink|tetris|glyphs|kaust|badapple))*)$",
           "patternErrorMessage": "random, all, off, or looks comma separated: phitex, terminal, win98, mac9, dos, typewriter, plane, ink, tetris, glyphs, kaust, badapple",
-          "markdownDescription": "The loading animations played on the first page's sheet while it is typeset, one of them each time: `random` (the default: every one but Bad Apple), `all`, `off` (none), or those picked, comma separated (`tetris,badapple`). Looks: `phitex`, `terminal`, `win98`, `mac9`, `dos`, `typewriter`, `plane`, `ink`, `tetris`, `glyphs`, `kaust`, `badapple`. The preview's Settings › Appearance shows each playing."
+          "markdownDescription": "The loading animation that plays while the first page is being built. A different one plays each time. Use `random` (the default, every animation except Bad Apple), `all`, `off` for none, or a comma-separated list such as `tetris,badapple`. Available: `phitex`, `terminal`, `win98`, `mac9`, `dos`, `typewriter`, `plane`, `ink`, `tetris`, `glyphs`, `kaust`, `badapple`. You can preview each one in the preview's Settings › View."
         },
         "phitex.underline": {
           "type": "boolean",
           "default": true,
-          "description": "A wavy line under what each error and warning is about, on the pages."
+          "description": "Underline errors and warnings on the pages with a wavy line."
         }
       }
     }

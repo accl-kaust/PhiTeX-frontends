@@ -75,10 +75,10 @@ export async function probeNative(cmd: string, cwd?: string): Promise<Native> {
 export function nativeProblem(n: Exclude<Native, { ok: true }>): string {
   if (n.why === "missing")
     return n.looked === "the PATH"
-      ? `PhiTeX: no "${n.cmd}" command on the PATH, so the native engine (phitex watch) can't start. Install phitex, set phitex.path to where it is, or use the Wasm engine (nothing to install).`
-      : `PhiTeX: no phitex at ${n.cmd} (the setting phitex.path), so the native engine (phitex watch) can't start. Install phitex, correct phitex.path, or use the Wasm engine (nothing to install).`;
-  if (n.why === "old") return `PhiTeX: phitex ${n.version} at ${n.path} is too old for the preview: it has no \`watch --lsp\`. Install a newer phitex (1.0 or later), or use the Wasm engine.`;
-  return `PhiTeX: ${n.path} did not run (\`--version\` failed: ${n.detail || "no output"}). Reinstall phitex, set phitex.path to another one, or use the Wasm engine.`;
+      ? `PhiTeX: There is no "${n.cmd}" command on your PATH, so the native engine (phitex watch) can't start. Install phitex, set phitex.path to its location, or use the Wasm engine, which needs nothing installed.`
+      : `PhiTeX: phitex was not found at ${n.cmd}, the location set in phitex.path, so the native engine (phitex watch) can't start. Install phitex, correct phitex.path, or use the Wasm engine, which needs nothing installed.`;
+  if (n.why === "old") return `PhiTeX: phitex ${n.version} at ${n.path} is too old for the preview because it has no \`watch --lsp\`. Install phitex 1.0 or later, or use the Wasm engine.`;
+  return `PhiTeX: ${n.path} didn't run (\`--version\` failed: ${n.detail || "no output"}). Reinstall phitex, point phitex.path to another copy, or use the Wasm engine.`;
 }
 
 /** Where phitex's install instructions are. */

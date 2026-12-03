@@ -185,13 +185,13 @@ export type Vocabulary = { owners: string[]; tags: string[]; statuses: string[];
 export type Suggestion = { label: string; detail?: string; insert: string };
 
 const HELP: Suggestion[] = [
-  { label: "owner:", detail: "who owns it (@name, @me)", insert: "owner:" },
+  { label: "owner:", detail: "owner (@name, @me)", insert: "owner:" },
   { label: "tag:", detail: "an Overleaf tag (#name)", insert: "tag:" },
-  { label: "status:", detail: "its status", insert: "status:" },
-  { label: "in:", detail: "under a folder", insert: "in:" },
+  { label: "status:", detail: "project status", insert: "status:" },
+  { label: "in:", detail: "in a folder", insert: "in:" },
   { label: "after:", detail: "modified since (7d, 2026-09, today)", insert: "after:" },
   { label: "before:", detail: "modified before", insert: "before:" },
-  { label: "is:", detail: "mine or shared", insert: "is:" },
+  { label: "is:", detail: "yours or shared", insert: "is:" },
 ];
 
 const quote = (v: string) => (/[\s,"]/.test(v) ? `"${v.replace(/"/g, "")}"` : v);

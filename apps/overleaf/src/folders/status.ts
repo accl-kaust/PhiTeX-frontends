@@ -131,7 +131,7 @@ function manageStatuses(v: View) {
           draw();
         }),
         button("delete", "Delete", async () => {
-          const text = n ? `${n} project${n > 1 ? "s" : ""} with it will have no status.` : "No project has it.";
+          const text = n ? `${n} project${n > 1 ? "s" : ""} with this status will have no status.` : "No project has this status.";
           if ((await dialog({ title: `Delete status "${x.name}"?`, text, ok: "Delete", danger: true })) !== null) await v.change({ op: "removeStatus", id: x.id });
           draw();
         }));

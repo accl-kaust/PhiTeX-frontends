@@ -81,9 +81,9 @@ export async function serve(port: MessagePort, test?: string): Promise<void> {
       waiting.clear();
       port.postMessage({ event: "trapped", error: dead });
     };
-    w.onerror = (err) => fail(err.message || "its script failed to load or threw as it started");
+    w.onerror = (err) => fail(err.message || "the engine's script failed to load or crashed while starting");
     // (a reply that couldn't be read here: its request would wait for ever)
-    w.onmessageerror = () => fail("a reply of the core couldn't be read");
+    w.onmessageerror = () => fail("a reply from the engine couldn't be read");
     if (hello) w.postMessage(hello);
     for (const f of figures.values()) w.postMessage(f);
     return w;

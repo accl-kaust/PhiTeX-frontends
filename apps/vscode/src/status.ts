@@ -69,39 +69,39 @@ export class StatusItem implements vscode.Disposable {
     switch (s.state) {
       case "off":
         it.text = "$(zap) PhiTeX";
-        it.tooltip = "PhiTeX: not running. Click for the menu, or Ctrl+Alt+P to open the preview.";
+        it.tooltip = "PhiTeX: Not running. Click for actions, or press Ctrl+Alt+P to open the preview.";
         break;
       case "starting":
         it.text = "$(loading~spin) PhiTeX";
-        it.tooltip = `PhiTeX: starting${engine ? ` (${engine})` : ""}`;
+        it.tooltip = `PhiTeX: Starting${engine ? ` (${engine})` : ""}`;
         break;
       case "fetching":
         it.text = `$(loading~spin) PhiTeX: ${s.name || "packages"}`;
-        it.tooltip = `PhiTeX: fetching ${s.name || "packages"} (kept for next time)`;
+        it.tooltip = `PhiTeX: Downloading ${s.name || "packages"}. They are kept for next time.`;
         break;
       case "format":
         it.text = "$(loading~spin) PhiTeX: format";
-        it.tooltip = "PhiTeX: making the format, once per PhiTeX update";
+        it.tooltip = "PhiTeX: Preparing the format (once per PhiTeX update)";
         break;
       case "typesetting":
         it.text = `$(loading~spin) PhiTeX${s.pages ? `: p. ${s.pages}` : ""}`;
-        it.tooltip = "PhiTeX: typesetting";
+        it.tooltip = "PhiTeX: Building…";
         break;
       case "ready":
         it.text = `$(zap) ${s.ms !== undefined ? `${Math.round(s.ms)} ms` : "PhiTeX"}${problems}`;
-        it.tooltip = `PhiTeX: built${s.ms !== undefined ? ` in ${Math.round(s.ms)} ms` : ""}, ${s.pages ?? 0} page${s.pages === 1 ? "" : "s"}${engine ? ` · ${engine}` : ""}. Click for the menu.`;
+        it.tooltip = `PhiTeX: Built${s.ms !== undefined ? ` in ${Math.round(s.ms)} ms` : ""}, ${s.pages ?? 0} page${s.pages === 1 ? "" : "s"}${engine ? ` · ${engine}` : ""}. Click for actions.`;
         break;
       case "failed":
         it.text = `$(error) PhiTeX${problems || " failed"}`;
-        it.tooltip = "PhiTeX: the build stopped (its problems are in the preview). Click for the menu.";
+        it.tooltip = "PhiTeX: The build stopped. See the problems in the preview. Click for actions.";
         break;
       case "stopped":
         it.text = "$(zap) PhiTeX";
-        it.tooltip = "PhiTeX: stopped. Click for the menu, or Ctrl+Alt+P to open the preview.";
+        it.tooltip = "PhiTeX: Stopped. Click for actions, or press Ctrl+Alt+P to open the preview.";
         break;
       case "crashed":
-        it.text = "$(warning) PhiTeX exited";
-        it.tooltip = "PhiTeX: the engine exited. Click to restart it or see its log.";
+        it.text = "$(warning) PhiTeX stopped";
+        it.tooltip = "PhiTeX: The engine stopped unexpectedly. Click to restart it or view the log.";
         break;
     }
   }

@@ -380,8 +380,8 @@ export async function mount(el: HTMLElement, o: MountOptions = {}): Promise<Web>
           Your projects never leave your browser; TeX Live's packages are fetched from Shelf and kept in this browser.
           <div class="about-foot">Free software (AGPL-3.0-only), provided as is, without any warranty.</div>`,
         realPdf: "",
-        stopped: "The build stopped: its problems are listed above.",
-        notReady: "This engine does not run here yet.",
+        stopped: "The build stopped. The problems are listed above.",
+        notReady: "",
         openFailed: "Reload the page to try again.",
         reading: "Your files stay in this browser.",
         keptIn: "this browser",
@@ -629,7 +629,7 @@ export async function mount(el: HTMLElement, o: MountOptions = {}): Promise<Web>
     // (no main file kept for the project: the panel asks which it is, the guess preselected)
     panel.mains(Object.keys(p.files).filter((f) => f.endsWith(".tex")), main, !(p.main in p.files));
     if (main) void s.setMain(main);
-    else panel.error("no main .tex file found");
+    else panel.error("No main .tex file found");
     await listProjects();
   }
 
