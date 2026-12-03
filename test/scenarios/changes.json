@@ -295,6 +295,10 @@
    "click": "#chg-from"
   },
   {
+   "eval": "(() => { document.getElementById('phitex-changes').style.transform = 'translateX(-200px)'; globalThis.__popAt = document.querySelector('phitex-preview').shadowRoot.querySelector('#chg').shadowRoot.querySelector('.chg-pop').getBoundingClientRect().left; return true; })()",
+   "what": "the toolbar laid out again around its button, moved left with no change of its size (153 px on CI's runner; here a transform, which no observer sees), so nothing placed the popover again"
+  },
+  {
    "pointer": ".phx-commits .row[data-i=\"3\"]",
    "double": true,
    "ms": 800
@@ -302,6 +306,13 @@
   {
    "check": "(() => { const P = document.querySelector('phitex-preview').shadowRoot, C = P.querySelector('#chg').shadowRoot; const g = [C.querySelector('#chg-from code')?.textContent.split(' · ')[0], C.querySelector('#chg-to code')?.textContent.split(' · ')[0], C.querySelector('.chg-pop').dataset.view].join(' '), w = [globalThis.__ids[4], globalThis.__ids[3], 'diff-pick'].join(' '); return g === w || `${g} for ${w}`; })()",
    "what": "a double-click: that session's own changes, the picker staying"
+  },
+  {
+   "check": "document.querySelector('phitex-preview').shadowRoot.querySelector('#chg').shadowRoot.querySelector('.chg-pop').getBoundingClientRect().left === globalThis.__popAt",
+   "what": "the popover kept still under the pointer across the double-click (the first click's diff changed the button's size, its count, which places it again: not while the pointer is on it, so the second click is on the row, not on the pages beside it, which closed it)"
+  },
+  {
+   "eval": "(document.getElementById('phitex-changes').style.transform = '', true)"
   },
   {
    "pointer": ".phx-commits .row[data-i=\"1\"]",
