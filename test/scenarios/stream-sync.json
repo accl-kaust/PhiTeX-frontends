@@ -34,8 +34,8 @@
    "cursor": "Wombat"
   },
   {
-   "check": "document.querySelector('phitex-preview').shadowRoot.querySelectorAll('.slot[data-k=\"0\"] .mark:not(.sel):not(.fnd):not(.seltext)').length > 0",
-   "what": "the editor's cursor marked on page 1",
+   "check": "(async () => document.querySelector('phitex-preview').shadowRoot.querySelectorAll('.slot[data-k=\"0\"] .mark:not(.sel):not(.fnd):not(.seltext)').length > 0 && !!(await globalThis.__phitexSession.core.request({ op: 'status' })).json.building)()",
+   "what": "the editor's cursor marked on page 1 while the first build runs",
    "ms": 15000
   },
   {
