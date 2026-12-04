@@ -11,10 +11,11 @@
 import * as vscode from "vscode";
 import { existsSync, readFileSync } from "node:fs";
 import { AbstractMessageReader, AbstractMessageWriter, CloseAction, ErrorAction, ExecuteCommandRequest, LanguageClient, RevealOutputChannelOn, State, type DataCallback, type LanguageClientOptions, type Message, type ShowDocumentParams, type ShowDocumentResult } from "vscode-languageclient/node";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 import { availableParallelism } from "node:os";
 import { setPlatform } from "../../../common/src/platform.ts";
 import type { CoreTransport } from "../../../common/src/viewer/session.ts";
+import { fileStem, jobOf } from "../../../common/src/viewer/filename.ts";
 import type { Core, CoreSession } from "../../../common/src/wasm/core.ts";
 import { mainChoice, relPath, watchRoot } from "./changes.ts";
 import type { Mains } from "./relay.ts";
@@ -66,7 +67,10 @@ function mainUnreadable(main: string | null | undefined, project: { files: Recor
 async function savePdf(transport: CoreTransport, folder: string, main: string): Promise<void> {
   const r = await transport.request({ op: "pdf" });
   if (!r.pdf?.length) return void vscode.window.showWarningMessage("PhiTeX: No PDF yet. Check the problems in the preview.");
-  const to = await vscode.window.showSaveDialog({ defaultUri: vscode.Uri.file(join(folder, main.replace(/\.tex$/, "") + ".pdf")) });
+  // (named after the PDF's title, else the main file, as pdflatex names it; beside the main file)
+  const t = await transport.request({ op: "title" } as never).catch(() => null);
+  const name = `${fileStem(t?.ok && typeof t.json?.title === "string" ? t.json.title : null, jobOf(main))}.pdf`;
+  const to = await vscode.window.showSaveDialog({ defaultUri: vscode.Uri.file(join(folder, dirname(main), name)) });
   if (to) await vscode.workspace.fs.writeFile(to, r.pdf);
 }
 

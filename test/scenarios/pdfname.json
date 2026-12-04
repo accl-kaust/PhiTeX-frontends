@@ -1,0 +1,11 @@
+{ "project": "test/scenarios/ci", "name": "pdfname", "strict": true,
+  "//": "Download names the ⚡ Instant PDF as Overleaf names its own: after the project (its tab's title) while the document has no title, after the PDF's title once it has one (\\pdfinfo's /Title), the characters a file name can't hold dropped. Before, every download was main-instant.pdf. The anchor's click recorded, not followed: the name it would save under.",
+  "steps": [
+    { "check": "(HTMLAnchorElement.prototype.click = function () { globalThis.__dl = this.download; }, 1)", "is": 1, "what": "downloads recorded" },
+    { "click": "#phitex-dl" },
+    { "check": "globalThis.__dl", "is": "Mock Project.pdf", "what": "no title: the project's name", "ms": 30000 },
+    { "type": "\\pdfinfo{/Title (Notes: A/B (draft))}\n", "before": "\\begin{document}" },
+    { "onpage": "A check", "ms": 60000 }, { "idle": 1500 },
+    { "check": "(globalThis.__dl = null, 1)", "is": 1, "what": "cleared" },
+    { "click": "#phitex-dl" },
+    { "check": "globalThis.__dl", "is": "Notes A B (draft).pdf", "what": "the PDF's title, made a file name", "ms": 30000 } ] }

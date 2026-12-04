@@ -28,6 +28,7 @@ import { callout, calloutStyle, type Callout } from "./callout.ts";
 import { h, html, rich } from "./dom.ts";
 import { filesAt, type Fetched, type PageFetch, type Version } from "./history.ts";
 import { Compare, gate } from "./common/viewer/compare.ts";
+import { fileStem, jobOf } from "./common/viewer/filename.ts";
 import { SUPPORT, unseen, type News } from "./news.ts";
 import { isNewFor, newsNow, onScreen, tipsNow } from "./onboarding.ts";
 import { Panel, type PanelPrefs, type Prefs, type SettingRow, type SettingsGroup, type ViewPrefs, type ViewState } from "./common/viewer/panel.ts";
@@ -47,6 +48,12 @@ const prefs: Prefs = {
 };
 
 const project = () => location.pathname.replace(/\/$/, "").replace(/\/detache[dr]$/, "");
+/**
+ * The project's name, as Overleaf names its PDF download: the tab's title ("Thesis - Online LaTeX
+ * Editor Overleaf", kept up to date by a rename), else the page's ol-projectName; "" where neither.
+ */
+const projectName = () =>
+  /^(.*?)\s+-\s+Online LaTeX Editor Overleaf\s*$/i.exec(document.title)?.[1] || (document.querySelector<HTMLMetaElement>('meta[name="ol-projectName"]')?.content ?? "");
 /** Overleaf's "Open PDF in separate tab": this tab mirrors the editor's (mirror.ts). */
 /**
  * fetch as the page (its cookies, its origin): Firefox's content scripts
@@ -1126,7 +1133,7 @@ function dockInOverleaf(panel: Panel): Dock {
       const t = document.createElement("div");
       t.className = "popover bs-popover-bottom show phitex-toast";
       t.setAttribute("role", "status");
-      t.innerHTML = `<div class="popover-body">This is the <b>⚡ Instant</b> preview's PDF (PhiTeX, experimental), saved as <code>…-instant.pdf</code>.
+      t.innerHTML = `<div class="popover-body">This is the <b>⚡ Instant</b> preview's PDF (PhiTeX, experimental), named after the document's title or the project.
         Overleaf's compiled PDF is in the <b>▾</b> menu and on the PDF tab.</div>`;
       Object.assign(t.style, { position: "fixed", left: `${Math.max(8, b.left - 20)}px`, top: `${b.bottom + 8}px`, maxWidth: "280px", zIndex: "1060" });
       document.body.append(t);
@@ -1395,7 +1402,7 @@ function dockInOverleaf(panel: Panel): Dock {
   // (a body: text with a few inline tags (rich), or a function making its markup, a demo in it)
   const TIPS: { id: string; at: () => Element | null; title: string; body: string | (() => Node); since?: string }[] = [
     { id: "changes", at: () => document.getElementById("phitex-changes"), since: "1.0.4", title: "Changes", body: () => html`Click <b>± Changes</b> to see what changed since any version in the project's history, marked on the page. Switch to <b>Blame</b> to see who wrote each line, based on Overleaf's history. Click the button again to close it.<div class="phitex-cmp-demo" aria-hidden="true">The results are <span class="del">good</span><span class="add">&nbsp;excellent</span>.<span class="ver"><i class="v0">Submitted v1</i><i class="v1">Submitted v1 → Your edits now</i></span><span class="tag">‹ 1 / 1 ›</span></div>` },
-    { id: "download", at: () => document.getElementById("phitex-dlgroup"), title: "Download or print what you see", body: "This downloads the <b>⚡ Instant</b> PDF as <code>…-instant.pdf</code>. Use the <b>▾</b> menu to print it or to download Overleaf's compiled PDF." },
+    { id: "download", at: () => document.getElementById("phitex-dlgroup"), title: "Download or print what you see", body: "This downloads the <b>⚡ Instant</b> PDF, named after the document's title or the project. Use the <b>▾</b> menu to print it or to download Overleaf's compiled PDF." },
     { id: "clean", at: () => document.getElementById("phitex-clean"), title: "Clean rebuild", body: "PhiTeX already builds as you type. This button reads the project again and builds it from scratch." },
     { id: "settings", at: () => document.getElementById("phitex-settings"), title: "Settings", body: "Choose the main file, the highlight that follows your cursor, page colours and more. Everything runs in your browser, and nothing leaves it." },
     { id: "dark", at: () => document.querySelector("#toolbar-pdf-controls .theme-toggle-btn"), title: "Dark PDF", body: "Overleaf's dark PDF switch darkens ⚡ Instant's pages too. It is off by default because it also inverts figures and photos." },
@@ -1940,7 +1947,9 @@ const MOCK_EDITOR = /^\/project\/mock(\/detache[dr])?\/?$/;
       const url = URL.createObjectURL(new Blob([pdf as BlobPart], { type: "application/pdf" }));
       const a = document.createElement("a");
       a.href = url;
-      a.download = `${(session!.main ?? "phitex").replace(/\.tex$/, "").replace(/.*\//, "")}${panel.approx ? "-approx" : ""}-instant.pdf`;
+      // (named as Overleaf names its own: the PDF's title, else the project's name; " (approx)" when
+      // a XeLaTeX project was built with pdfLaTeX, its fonts substituted, as the dialog said)
+      a.download = `${fileStem(await session?.title(), projectName() || jobOf(session?.main))}${panel.approx ? " (approx)" : ""}.pdf`;
       a.click();
       setTimeout(() => URL.revokeObjectURL(url), 10_000);
     },
@@ -2139,6 +2148,8 @@ const MOCK_EDITOR = /^\/project\/mock(\/detache[dr])?\/?$/;
         a.click();
         setTimeout(() => URL.revokeObjectURL(url), 10_000);
       },
+      // (its downloads named as the PDF's: the title, else the project's name)
+      docName: () => projectName() || jobOf(session?.main),
       msg: (t) => panel.msg(t, true),
       // (the session's remote mode, as the editor's: this core tells its builds as `phitex watch`
       // does; out of it the diff's problems were dropped and a diff that stopped before a page

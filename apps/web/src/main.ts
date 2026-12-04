@@ -21,6 +21,7 @@ import { html } from "../../../common/src/viewer/html.ts";
 import { PreviewSession, guessMain, type EditorHost, type Options } from "../../../common/src/viewer/session.ts";
 import { charOffset, type Edit } from "../../../common/src/viewer/edits.ts";
 import { Compare, gate, type CompareHost } from "../../../common/src/viewer/compare.ts";
+import { fileStem, jobOf } from "../../../common/src/viewer/filename.ts";
 import type { ChangesHost } from "../../../common/src/viewer/changes.ts";
 import { matchLines, sourceFiles, type BlameData, type BlameHost } from "../../../common/src/viewer/blame.ts";
 import { ENGINES, approximable, resolve, shimTexts, type Engine, type EngineChoice } from "../../../common/src/viewer/engines.ts";
@@ -773,7 +774,9 @@ export async function mount(el: HTMLElement, o: MountOptions = {}): Promise<Web>
     // (a job that stopped early left its file unfinished, which no viewer opens)
     const tail = pdf ? new TextDecoder("latin1").decode(pdf.subarray(Math.max(0, pdf.length - 64))) : "";
     if (!pdf?.length || !tail.includes("%%EOF")) return say("No complete PDF yet: the build stopped before the end of the document.", true);
-    save(pdf as BlobPart, "application/pdf", `${P().main.replace(/\.tex$/, "").replace(/.*\//, "")}.pdf`);
+    // (named after the PDF's title, else the main file, as pdflatex names it; the diff's pages shown: its PDF, so named)
+    const changes = compare?.showing === "diff" ? " (changes)" : "";
+    save(pdf as BlobPart, "application/pdf", `${fileStem(await session?.title(), jobOf(P().main))}${changes}.pdf`);
   }
 
   // ---- the bar ----
