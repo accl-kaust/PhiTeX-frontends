@@ -38,6 +38,7 @@
   "release": 1,
   "core": 1,
   "graph": 1,
+  "files": 1,
   "web": 1
  }
 }
