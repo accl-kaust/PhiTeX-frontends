@@ -1,0 +1,49 @@
+{
+ "project": "test/scenarios/stream-sync",
+ "name": "stream-sync",
+ "strict": true,
+ "noidle": true,
+ "steps": [
+  {
+   "check": "(async () => { const s = globalThis.__phitexSession; const st = (await s.core.request({ op: 'status' })).json; return !!st.building && document.querySelector('phitex-preview').shadowRoot.querySelectorAll('.slot').length >= 2; })()",
+   "what": "the first pages shown while the first build runs",
+   "ms": 120000
+  },
+  {
+   "eval": "(() => { const P = document.querySelector('phitex-preview').shadowRoot; const l = P.querySelector('.slot[data-k=\"0\"] .phx-text'); if (!l) return 'no text'; const w = document.createTreeWalker(l, NodeFilter.SHOW_TEXT); for (let n; (n = w.nextNode()); ) { const i = n.data.indexOf('Quokka'); if (i < 0) continue; n.parentElement.scrollIntoView({ block: 'center' }); return 'scrolled'; } return 'no word'; })()",
+   "cs": true
+  },
+  {
+   "wait": 800
+  },
+  {
+   "eval": "(() => { const P = document.querySelector('phitex-preview').shadowRoot; const l = P.querySelector('.slot[data-k=\"0\"] .phx-text'); const w = document.createTreeWalker(l, NodeFilter.SHOW_TEXT); for (let n; (n = w.nextNode()); ) { const i = n.data.indexOf('Quokka'); if (i < 0) continue; const r = document.createRange(); r.setStart(n, i + 1); r.setEnd(n, i + 5); const b = r.getBoundingClientRect(); n.parentElement.closest('.slot').dispatchEvent(new MouseEvent('dblclick', { bubbles: true, composed: true, clientX: b.left + b.width / 2, clientY: b.top + b.height / 2 })); globalThis.__dbl = performance.now(); return 'double-clicked'; } return 'no word'; })()",
+   "cs": true
+  },
+  {
+   "check": "(() => { const m = mockEditor.view.state.selection.main, t = mockEditor.text(); const a = t.lastIndexOf('\\n', m.head - 1) + 1, b = t.indexOf('\\n', m.head); return t.slice(a, b).startsWith('Paragraph 2 Quokka'); })()",
+   "page": true,
+   "what": "the double-click on page 1 put the editor on its source line",
+   "ms": 15000
+  },
+  {
+   "check": "(async () => !!(await globalThis.__phitexSession.core.request({ op: 'status' })).json.building)()",
+   "what": "while the first build still runs"
+  },
+  {
+   "cursor": "Wombat"
+  },
+  {
+   "check": "document.querySelector('phitex-preview').shadowRoot.querySelectorAll('.slot[data-k=\"0\"] .mark:not(.sel):not(.fnd):not(.seltext)').length > 0",
+   "what": "the editor's cursor marked on page 1",
+   "ms": 15000
+  },
+  {
+   "check": "(async () => !!(await globalThis.__phitexSession.core.request({ op: 'status' })).json.building)()",
+   "what": "still while the first build runs"
+  },
+  {
+   "shot": "synced-while-building"
+  }
+ ]
+}
