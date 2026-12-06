@@ -73,7 +73,7 @@ export class StatusItem implements vscode.Disposable {
         break;
       case "starting":
         it.text = "$(loading~spin) PhiTeX";
-        it.tooltip = engine ? tr("vscode.starting_engine", { engine }) : tr("vscode.starting");
+        it.tooltip = engine ? tr("vscode.status_starting_engine", { engine }) : tr("vscode.starting");
         break;
       case "fetching":
         it.text = `$(loading~spin) PhiTeX: ${s.name || tr("vscode.packages_word")}`;

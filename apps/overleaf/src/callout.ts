@@ -90,6 +90,8 @@ export function calloutStyle() {
   if (document.getElementById("phitex-callout-style")) return;
   const s = h("style", { id: "phitex-callout-style" });
   s.textContent = `
+  /* (right to left, i18n: code and keys keep their direction) */
+  .phitex-callout code, .phitex-callout kbd, .phitex-toast code { unicode-bidi: isolate; }
   .phitex-callout { position: fixed; z-index: 1060; width: 320px; max-width: calc(100vw - 16px); overflow: visible; color: #f4f5f6; background: #1b222c;
     border: 1.5px solid #5b8fd6; border-radius: 12px; box-shadow: 0 0 0 4px rgb(91 143 214 / 18%), 0 18px 48px rgb(0 0 0 / 45%);
     animation: phitex-callout-in .35s cubic-bezier(.2,1.3,.4,1); font-size: 14px; }
