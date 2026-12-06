@@ -543,8 +543,11 @@ export class Core {
       // or downloaded: the build's step, as its language server's phitex/status and $/progress
       // say it from the same records (the status bar's "Fetching …"). Dropped here, the viewer
       // never heard it: a warm build's preamble, its packs read from this machine, said
-      // "Starting the engine" under "Fetching" in the status bar. A download's own pack events
-      // (fetch) are the same packs by their ids, counted once: viewer/src/session.ts)
+      // "Starting the engine" under "Fetching" in the status bar. A record is the step, not a
+      // download (the core cannot tell this host's store from the network): the packages
+      // fetched are this host's own pack events (fetch), told only for a download, the same
+      // packs by their ids (viewer/src/session.ts). Counted from the records, a reload's packs
+      // read from the store were "2 packages fetched", ci-reload's budget of none)
       for (const f of this.listeners) f(e);
     } else if (m.t === "lsp") {
       const v = JSON.parse(m.json);
