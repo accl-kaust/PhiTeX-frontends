@@ -264,13 +264,57 @@
     return out.length ? out : null;
   }
 
+  /**
+   * Whether the editor's text is `name`'s: its state names that file
+   * (Overleaf keeps the open doc's name among its state's values, its
+   * doc-name facet, set with the doc's text), or names none of the
+   * project's files (an Overleaf without the facet).
+   */
+  function stateIs(name: string): boolean {
+    const vals = (view?.state?.values ?? []).filter((x: unknown) => typeof x === "string");
+    if (vals.includes(name.split("/").pop())) return true;
+    const names = new Set([...document.querySelectorAll(TREE)].map((li) => pathOf(li).split("/").pop()));
+    return !vals.some((v: string) => names.has(v));
+  }
+
+  /**
+   * The open doc's id in the editor's state: Overleaf's ranges tracker
+   * keeps it beside the text. Found by its shape, as the state's values
+   * move between Overleaf's releases.
+   */
+  function stateDocId(): string | null {
+    for (const x of view?.state?.values ?? []) {
+      const id = x?.ranges?.docId;
+      if (typeof id === "string") return id;
+    }
+    return null;
+  }
+
+  /**
+   * The file in the editor, named by its state, which holds its text: the
+   * doc's tree item's path; a doc not in the tree (a shut folder's), the
+   * page's name if the state names it too (stateIs); no id (an Overleaf
+   * without it), the page's name. Read from the page alone, the name and
+   * the text changed apart, either first: a file's name with another's
+   * text was announced as its whole text (references.bib made grail.tex's
+   * and back, two clean builds for one click).
+   */
+  function editorFile(): string | null {
+    const id = stateDocId();
+    const li = id && document.querySelector(`[data-file-id="${CSS.escape(id)}"]`)?.closest('[role="treeitem"]');
+    if (li) return pathOf(li) || null;
+    const name = openFile();
+    return name !== null && stateIs(name) ? name : null;
+  }
+
   let identifyTries = 0;
   function identify(): void {
-    const name = openFile();
+    const name = editorFile();
     if (!view) return;
     // (the file's name not on the page yet: Overleaf draws its breadcrumbs
     // after the editor; looked for again, else a double-click on the page
-    // went nowhere until the first keystroke)
+    // went nowhere until the first keystroke; and a name whose text is not
+    // in the editor yet (stateIs): looked for again, its setState comes)
     if (name === null) {
       if (identifyTries++ < 50) setTimeout(identify, 200);
       return;
@@ -365,7 +409,7 @@
     if (v && v !== view) hook(v);
     else if (v && file !== null) {
       // (no name now, a folder selected: the open file is still the one it was)
-      const now = openFile();
+      const now = editorFile();
       if (now !== null && now !== file) identify();
     }
   }, 500);
