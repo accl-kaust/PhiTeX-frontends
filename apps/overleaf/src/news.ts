@@ -35,7 +35,7 @@ export const NEWS: News[] = [
       "Download PDF names the file after your document's title, or the project's name.",
       "Fixed: switching files no longer rebuilds the document, and Compare builds pages where removed text used colours, counters or equations.",
     ],
-    thanks: ["vancleve", "mocenigo", "mateoinc", "niv-l", "yzr278892"],
+    thanks: ["vancleve", "mocenigo", "mateoinc", "niv-l", "yzr278892", "Sam-Fic"],
     pulls: ["faris0x"],
   },
   {
