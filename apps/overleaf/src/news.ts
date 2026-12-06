@@ -23,6 +23,22 @@ export const SUPPORT: { label: string; href: string } | null = null;
 
 export const NEWS: News[] = [
   {
+    version: "1.0.5",
+    date: "2026-12-06",
+    title: "± Changes",
+    items: [
+      "Compare and Blame are now one button, ± Changes. Close its popover and the diff or Blame's colours stay on the pages until you stop them. Pick any two versions, step through the changes with ] and [, and choose how they look.",
+      "Blame shows who typed every character, read straight from the project's history.",
+      "Projects open faster: PhiTeX reads your files one by one and keeps them in your browser, so reopening a project fetches only what changed.",
+      "Double-click works while the first build is still running.",
+      "Page colours in Settings: Sepia, Dark, High contrast or your own.",
+      "Download PDF names the file after your document's title, or the project's name.",
+      "Fixed: switching files no longer rebuilds the document, and Compare builds pages where removed text used colours, counters or equations.",
+    ],
+    thanks: ["vancleve", "mocenigo", "mateoinc", "niv-l", "yzr278892"],
+    pulls: ["faris0x"],
+  },
+  {
     version: "1.0.4",
     date: "2026-11-17",
     title: "Compare, rethought",
