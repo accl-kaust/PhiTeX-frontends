@@ -3,7 +3,7 @@
   "mockEnv": { "MOCK_TREE": "none" },
   "steps": [
     { "graph": "clear", "ms": 60000 },
-    { "what": "built", "check": "__phitexBoot().then((b) => b.built)" },
+    { "what": "built (the reload's first page may come before its build ends: until it does)", "check": "__phitexBoot().then((b) => b.built)", "ms": 60000 },
     { "what": "read from the ZIP, no file fetched on its own", "page": true, "check": "fetch(location.origin + '/project/mock/reads').then((r) => r.json()).then((r) => [r.zip > 0, r.blob, r.file])", "is": [true, 0, 0] },
     { "what": "the start says so", "check": "__phitexBoot().then((b) => [b.read.via, b.read.binaries, b.steps.some((s) => s.h === 'Downloading the project from Overleaf…' && /^as a ZIP/.test(s.far))])", "is": ["as a ZIP (no file list from Overleaf's editor)", 5, true] },
     { "debuginfo": "status", "what": "Copy debug info: the download's way and why", "has": ["^project: [0-9]+ text files, 5 other files, a [0-9.]+ MB download, as a ZIP \\(no file list from Overleaf's editor\\); largest files"] },

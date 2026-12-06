@@ -17,6 +17,9 @@ pkill -f -- "--user-data-dir=$profile( |$)" && sleep 2
 # (PHITEX_HEADLESS=1: no window, as in tools/sandbox, which has no display;
 # its size PHITEX_WINDOW, 1600,1000 by default, for screenshots)
 headless=(); [ -n "${PHITEX_HEADLESS:-}" ] && headless=(--headless=new "--window-size=${PHITEX_WINDOW:-1600,1000}")
+# (PHITEX_CHROME_LANG: the browser's language, e.g. en-US for the scenarios,
+# whose words are English: ⚡ Instant's Automatic language follows it)
+[ -n "${PHITEX_CHROME_LANG:-}" ] && headless+=("--lang=$PHITEX_CHROME_LANG" "--accept-lang=$PHITEX_CHROME_LANG")
 # (its caches in RAM, /dev/shm: on a spinning disk shared with builds the
 # cache's writes stalled the browser; the profile itself, its logins, stays)
 cache="/dev/shm/phitex-chrome-cache-$port"

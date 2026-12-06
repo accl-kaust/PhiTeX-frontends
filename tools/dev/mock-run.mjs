@@ -122,7 +122,7 @@ if (fresh) fs.rmSync(path.join(root, PROFILE, "Default/IndexedDB"), { recursive:
 // ("pid": the project at an Overleaf-shaped id (tools/mock/server.mjs's PID), so its "Open PDF in separate tab" view,
 // …/detached, is the same project's: the "tab" step opens it)
 const PROJ = sc.pid ? `project/${sc.pid}` : "project/mock";
-execFileSync("bash", ["tools/dev/chrome.sh", `http://localhost:${MOCK}/${PROJ}`], { cwd: root, env: { ...process.env, PHITEX_CDP_PORT: String(PORT), PHITEX_PROFILE: PROFILE, PHITEX_HEADLESS: "1" } });
+execFileSync("bash", ["tools/dev/chrome.sh", `http://localhost:${MOCK}/${PROJ}`], { cwd: root, env: { PHITEX_CHROME_LANG: "en-US", ...process.env, PHITEX_CDP_PORT: String(PORT), PHITEX_PROFILE: PROFILE, PHITEX_HEADLESS: "1" } });
 
 // the tab, over the DevTools protocol: page world (the editor) and the content script's
 let tab;
@@ -352,7 +352,8 @@ try {
   // (the engine too: a scenario that sets it (plain-xetex's XeLaTeX) left every later run on it; and the
   // main file picked: main-ask.json's kept main.tex for the mock project, and ci-rootdoc.json after it built
   // that instead of Overleaf's main document)
-  await evalIn(`chrome.storage.local.remove(["follow", "panel", "engine", "engines", "mains"])`, true);
+  // (and the interface's language: a scenario that set one (`storage`'s lang) left every later run in it)
+  await evalIn(`chrome.storage.local.remove(["follow", "panel", "engine", "engines", "mains", "lang", "olLang"])`, true);
   // (and no start failure a run before asked for (startup-errors.json), the mock's downloads as they are)
   await evalIn(`localStorage.removeItem("phitex:test-failure"); localStorage.removeItem("mock:latepane")`);
   await fetch(`http://localhost:${MOCK}/project/mock/zipmode?mode=ok`, { method: "POST" }).catch(() => undefined);
