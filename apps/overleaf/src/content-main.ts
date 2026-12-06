@@ -918,6 +918,11 @@ function dockInOverleaf(panel: Panel): Dock {
   let mode: "pdf" | "phitex" = "pdf";
   /** (read after an await: `set` may have changed it, or refused) */
   const viewNow = () => mode;
+  // (Overleaf's "Recompile from scratch", in ⚡ Instant: our clean rebuild too, as
+  // the hook hears it by its request to Overleaf's server)
+  window.addEventListener("message", (e) => {
+    if (e.source === window && e.data?.src === "phitex-hook" && e.data.type === "scratch" && mode === "phitex") panel.clean();
+  });
   /** The tip shows on every load (on Overleaf's PDF) until "Don't show again". */
   let tipOff = true;
   let newsPending = false;
@@ -1631,13 +1636,8 @@ function dockInOverleaf(panel: Panel): Dock {
       rc.dataset.phitex = "1";
       rc.addEventListener("click", () => mode === "phitex" && panel.clean(), true);
     }
-    // (its menu's "Recompile from scratch": ⚡ Instant's from scratch too; told by
-    // being the plain item right after a divider, the labels being translated)
-    const scratch = [...left.querySelectorAll<HTMLElement>(".compile-button-group .dropdown-menu .dropdown-item")].find((b) => !b.querySelector("input, .material-symbols") && b.closest("li")?.previousElementSibling?.matches('[role="separator"]'));
-    if (scratch && !scratch.dataset.phitex) {
-      scratch.dataset.phitex = "1";
-      scratch.addEventListener("click", () => mode === "phitex" && panel.clean(), true);
-    }
+    // (its menu's "Recompile from scratch": ⚡ Instant's from scratch too, as the
+    // hook hears it, by what it asks of Overleaf's server: the "scratch" message)
     if (rc) rc.title = mode === "phitex" ? "Recompile Overleaf's PDF and rebuild ⚡ Instant from scratch (PhiTeX)" : (rc.title.startsWith("Recompile Overleaf's PDF") ? "" : rc.title);
     // (compact when the full controls do not fit what the toolbar has left: measured here,
     // not taken from Overleaf's own choice, which counts our switch against its room.

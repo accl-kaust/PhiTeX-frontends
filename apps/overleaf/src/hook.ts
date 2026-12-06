@@ -40,6 +40,26 @@
   // (only Overleaf's editor: /project/<24 hex id>; the local mock too)
   if (!/^\/project\/([0-9a-f]{24}|mock)\/?$/.test(location.pathname)) return;
 
+  // Overleaf's "Recompile from scratch" (its menu's "Clear cache and recompile"),
+  // told by what it does, not by its label (translated) or its place in the
+  // menu (rearranged when Overleaf added "What to compile": a rule by place took
+  // "Auto compile"): it deletes the project's output on Overleaf's server,
+  // `DELETE /project/<id>/output`, a path nothing else asks (an output file's is
+  // under it). Heard as the request is made; Overleaf's own request unchanged.
+  const output = location.pathname.replace(/\/$/, "") + "/output";
+  const send = window.fetch;
+  window.fetch = function (this: unknown, input: RequestInfo | URL, init?: RequestInit) {
+    try {
+      const req = input instanceof Request ? input : null;
+      const method = (init?.method ?? req?.method ?? "GET").toUpperCase();
+      const url = new URL(req ? req.url : String(input), location.href);
+      if (method === "DELETE" && url.origin === location.origin && url.pathname === output) post({ type: "scratch" });
+    } catch {
+      // (a request this cannot read is not the scratch one)
+    }
+    return send.apply(this, arguments as unknown as [RequestInfo | URL, RequestInit?]);
+  } as typeof window.fetch;
+
   // A figure uploaded or replaced, or a doc made: Overleaf tells each editor of the
   // project on its socket (socket.io 0.9's event frame, `5:::{"name":"reciveNewFile","args":
   // [folder, file, ...]}`: EditorController's addFile and replaceFile; `reciveNewDoc`), and in
