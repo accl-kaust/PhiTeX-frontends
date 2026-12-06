@@ -1,0 +1,29 @@
+{
+ "project": "test/scenarios/changes",
+ "name": "i18n-auto",
+ "browserLang": "ar-SA",
+ "storage": {
+  "newsSeen": "1.0.4",
+  "installed": "1.0.1",
+  "panel": {},
+  "visits": {}
+ },
+ "steps": [
+  {
+   "check": "!!document.getElementById('phitex-news')",
+   "ms": 15000,
+   "what": "What's new"
+  },
+  {
+   "what": "Automatic, Overleaf in English: the browser's Arabic",
+   "page": true,
+   "check": "document.querySelector('phitex-preview')?.getAttribute('lang')",
+   "is": "ar"
+  },
+  {
+   "what": "the 1.0.5 notes in Arabic",
+   "check": "document.querySelector('#phitex-news .phitex-news-title')?.textContent.includes('± التغييرات')",
+   "is": true
+  }
+ ]
+}

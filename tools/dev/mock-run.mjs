@@ -51,6 +51,8 @@
 //   "strict": true // (top level) the run fails on any exception or console error in the
 //                  // tab or the extension (the release gate's: test/scenarios/ci.json)
 //   "storage": { "toured": false } // (top level) over the onboarded settings (tools/dev/onboarded.mjs)
+//   "browserLang": "ar-SA"         // (top level) the browser's language (Chrome's --lang; en-US by default):
+//                                  // ⚡ Instant's Automatic language follows it when Overleaf's is English
 //   "nofirst": true              // (top level) the steps begin without waiting for the first tab's first page
 //   "budget": { "ms": 30000, "packs": 12, "nopack": "^hyphen-" } // (top level) the first page within 30 s of
 //                  // the tab's navigation, at most 12 packages fetched for it, none matching ^hyphen-; else
@@ -122,7 +124,7 @@ if (fresh) fs.rmSync(path.join(root, PROFILE, "Default/IndexedDB"), { recursive:
 // ("pid": the project at an Overleaf-shaped id (tools/mock/server.mjs's PID), so its "Open PDF in separate tab" view,
 // …/detached, is the same project's: the "tab" step opens it)
 const PROJ = sc.pid ? `project/${sc.pid}` : "project/mock";
-execFileSync("bash", ["tools/dev/chrome.sh", `http://localhost:${MOCK}/${PROJ}`], { cwd: root, env: { PHITEX_CHROME_LANG: "en-US", ...process.env, PHITEX_CDP_PORT: String(PORT), PHITEX_PROFILE: PROFILE, PHITEX_HEADLESS: "1" } });
+execFileSync("bash", ["tools/dev/chrome.sh", `http://localhost:${MOCK}/${PROJ}`], { cwd: root, env: { PHITEX_CHROME_LANG: sc.browserLang ?? "en-US", ...process.env, PHITEX_CDP_PORT: String(PORT), PHITEX_PROFILE: PROFILE, PHITEX_HEADLESS: "1" } });
 
 // the tab, over the DevTools protocol: page world (the editor) and the content script's
 let tab;
