@@ -539,10 +539,12 @@ export class Core {
       if (e.event === "graph") this.graphEvent(e);
       // (the core aborts next: gone, as at its trap; its end must not call into it)
       if (e.event === "lost") this.trapped = true;
-      // (the core's "fetching" progress is its ask for a pack, kept here or not: the
-      // downloads are this host's to tell (fetch's pack events), so a warm build's
-      // packs read from this machine never say "Fetching packages")
-      if (e.event === "progress" && e.phase === "fetching") return;
+      // (its "fetching" progress records too, a pack asked for and in, kept on this machine
+      // or downloaded: the build's step, as its language server's phitex/status and $/progress
+      // say it from the same records (the status bar's "Fetching …"). Dropped here, the viewer
+      // never heard it: a warm build's preamble, its packs read from this machine, said
+      // "Starting the engine" under "Fetching" in the status bar. A download's own pack events
+      // (fetch) are the same packs by their ids, counted once: viewer/src/session.ts)
       for (const f of this.listeners) f(e);
     } else if (m.t === "lsp") {
       const v = JSON.parse(m.json);

@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { CoreSession, type Core } from "../../common/src/wasm/core.ts";
+import { Core, CoreSession } from "../../common/src/wasm/core.ts";
 import type { CoreEvent } from "../../common/src/viewer/session.ts";
 
 /** A core that only tells events (`tell`), as the wasm core's thread 0 hears them. */
@@ -54,4 +54,18 @@ test("an open withdraws the files the last open gave that the project no longer 
   assert.deepEqual(said.splice(0), ["withdraw a.tex", "withdraw llncs.cls", "give b.tex"]);
   await open({ "main.tex": "m" });
   assert.deepEqual(said.splice(0), ["withdraw b.tex"]);
+});
+
+// The core's progress records reach its listeners, a pack's ("fetching") too: its language
+// server says the same records in the status bar ("Fetching latex.ltx (0 of 1)"), and the
+// host had kept them from the preview, whose sheet said "Starting the engine" all through
+// a warm build's packs (read from this machine, no download, so no pack event either).
+test("the core's fetching records reach its listeners, as its language server's status says them", () => {
+  const core = Object.assign(Object.create(Core.prototype) as Core, { listeners: [] as unknown[] });
+  const heard: { event: string; phase?: string }[] = [];
+  core.onEvent((e) => heard.push(e));
+  const tell = (e: object) => (core as unknown as { heard(m: unknown): void }).heard({ t: "event", json: JSON.stringify(e) });
+  tell({ event: "progress", phase: "fetching", pass: 1, pages: 0, name: "latex.ltx", pack: "latex-1", done: 0, total: 1 });
+  tell({ event: "progress", phase: "typesetting", pass: 1, pages: 1 });
+  assert.deepEqual(heard.map((e) => e.phase), ["fetching", "typesetting"]);
 });
