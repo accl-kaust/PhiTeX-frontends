@@ -9,7 +9,7 @@
 import type { BlameData, BlameHost } from "../../../common/src/viewer/blame.ts";
 import type { CoreRes } from "../../../common/src/viewer/session.ts";
 import type { Glyph } from "../../../common/src/viewer/sync.ts";
-
+import { tr } from "../../../common/src/viewer/i18n/index.ts";
 /**
  * The host, its asks made with `request` (the relay to the extension host),
  * its pages' glyphs and texts the session's. The sources are the extension
@@ -21,7 +21,7 @@ export function vscodeBlame(request: (op: object) => Promise<CoreRes>, session: 
   return {
     async blame(files, o) {
       const r = await request({ op: "blame", files, ...(o ? { ws: o.ws, moved: o.moved, skip: o.skip } : {}) });
-      return r.ok ? (r.json as unknown as BlameData) : (r.error ?? "No git history here");
+      return r.ok ? (r.json as unknown as BlameData) : (r.error ?? tr("vscode.no_git_history_here"));
     },
     glyphs: (k) => session.pageGlyphs(k),
     // (none (an extension host without the op, a main file not found): the files the pages show, the viewer's own fallback)

@@ -13,10 +13,10 @@ import { Compare, gate } from "../../../common/src/viewer/compare.ts";
 import { vscodeBlame } from "./blamehost.ts";
 import type { ChangesHost, ChangesRunner } from "../../../common/src/viewer/changes.ts";
 import type { Commit } from "../../../common/src/viewer/commits.ts";
-import { html } from "../../../common/src/viewer/html.ts";
+import { html, rich } from "../../../common/src/viewer/html.ts";
 import { PreviewSession, type CoreEvent, type CoreRes, type CoreTransport, type EditorHost } from "../../../common/src/viewer/session.ts";
 import { StripPages } from "../../../common/src/strippages.ts";
-
+import { tr } from "../../../common/src/viewer/i18n/index.ts";
 declare function acquireVsCodeApi(): { postMessage(m: unknown): void; getState(): unknown; setState(s: unknown): void };
 /** The extension's root, as this webview addresses it (".../"). */
 declare const PHITEX_ROOT: string;
@@ -143,7 +143,7 @@ let visit: string | null = null;
 const changesHost: ChangesHost = {
   async log(skip, limit) {
     const r = await relay.request({ op: "vsc-log", skip, limit });
-    if (!r.ok) return r.error ?? "No git history here";
+    if (!r.ok) return r.error ?? tr("vscode.no_git_history_here");
     const cs = ((r.json as unknown as { commits?: Commit[] }).commits ?? []) as Commit[];
     if (!skip && cs[0]) {
       // (your last visit: HEAD when this preview was last opened, more than half an hour ago)
@@ -153,7 +153,7 @@ const changesHost: ChangesHost = {
       visit = next.prev;
       vscode.setState({ ...(vscode.getState() as object | undefined), visit: next });
     }
-    for (const c of cs) if (c.id === visit) c.mark = "your last visit";
+    for (const c of cs) if (c.id === visit) c.mark = tr("vscode.your_last_visit");
     return cs;
   },
   lastVisit: () => visit,
@@ -201,7 +201,16 @@ const panel = new Panel(
     // (the panel's own choices: VS Code's settings phitex.darkPdf, phitex.opening, phitex.underline)
     onPref: async (key, value) => {
       const r = await relay.request({ op: "vsc-set", key: PREF_KEYS[key], value });
-      return r.ok ? undefined : (r.error ?? "not saved");
+      return r.ok ? undefined : (r.error ?? tr("vscode.not_saved"));
+    },
+    // (the Language setting: VS Code's phitex.language; the extension offers to reopen the preview in it)
+    language: {
+      value: (globalThis as { __PHITEX_LANG_PREF__?: string }).__PHITEX_LANG_PREF__ ?? "auto",
+      help: tr("vscode.language_help"),
+      set: async (v) => {
+        const r = await relay.request({ op: "vsc-set", key: "language", value: v });
+        return r.ok ? undefined : (r.error ?? tr("vscode.not_saved"));
+      },
     },
   },
   // (the panel's settings: kept in the webview's own state)
@@ -223,22 +232,24 @@ const panel = new Panel(
     header: true,
     words: {
       badge: watch ? "native" : "wasm",
-      badgeTitle: watch ? "Native engine (phitex watch): builds the document as you type" : "Wasm engine: PhiTeX in WebAssembly inside VS Code, building the document as you type",
+      badgeTitle: watch ? tr("vscode.native_engine_phitex_watch") : tr("vscode.wasm_engine_phitex_webassembly"),
       byline: "⚡ PhiTeX",
-      about: html`<b>⚡ PhiTeX</b> builds your document ${watch ? html`with <code>phitex watch</code>` : "inside VS Code"} as you type and shows the pages here. Nothing leaves this machine.
-        <div class="about-foot">Free software (AGPL-3.0-only, <a id="license" target="_blank" rel="noopener">full license</a>),
-        provided as is, without any warranty.</div>`,
+      about: (() => {
+        const [before, after] = tr("vscode.about_foot", { link: "\u0000" }).split("\u0000");
+        return html`${rich(tr(watch ? "vscode.about_watch" : "vscode.about_wasm"))}
+        <div class="about-foot">${before}<a id="license" target="_blank" rel="noopener">${tr("panel.full_license")}</a>${after ?? ""}</div>`;
+      })(),
       realPdf: "",
-      stopped: "The build stopped. The problems are listed above.",
+      stopped: tr("vscode.build_stopped_problems_are"),
       notReady: "",
-      openFailed: "Close the preview and open it again to try again.",
-      reading: watch ? "Reading the document from phitex watch." : "Reading the project.",
-      keptIn: "this machine",
+      openFailed: tr("vscode.close_preview_open_again"),
+      reading: watch ? tr("vscode.reading_document_from_phitex") : tr("vscode.reading_project"),
+      keptIn: tr("vscode.this_machine"),
       preparing: "",
       // (the first step: what this preview waits for. The Wasm engine, the extension's own
       // PhiTeX as WebAssembly, started in VS Code; else the phitex program, started as `phitex
       // watch`. "Loading the PhiTeX compiler" read as a download or an install: neither happens)
-      steps: [watch ? "Starting phitex watch" : "Starting the engine", "Fetching packages", "Typesetting"],
+      steps: [watch ? tr("vscode.starting_phitex_watch") : tr("vscode.starting_engine"), tr("vscode.fetching_packages"), tr("vscode.typesetting")],
     },
   },
 );
@@ -259,50 +270,50 @@ async function vscodeSettings(): Promise<SettingsGroup[]> {
   const c = r.json ?? {};
   const set = (key: string) => async (value?: boolean | string | number) => {
     const res = await relay.request({ op: "vsc-set", key, value });
-    return res.ok ? undefined : (res.error ?? "Not saved");
+    return res.ok ? undefined : (res.error ?? tr("vscode.not_saved_2"));
   };
   const open = (key: string) => () => up({ t: "cmd", cmd: "workbench.action.openSettings", args: [`phitex.${key}`] });
   const cores = Number(c.cores ?? 1);
   const wset = (k: string) => async (v?: boolean | string) => {
     const res = await relay.request({ op: "prefs", set: { [k]: v } });
-    return res.ok ? undefined : (res.error ?? "Not saved");
+    return res.ok ? undefined : (res.error ?? tr("vscode.not_saved_2"));
   };
   const p = w?.ok ? (w.json ?? {}) : null;
-  const wtoggle = (id: string, label: string, help: string): SettingRow => ({ id: `w-${id}`, label, help, kind: "toggle", value: !!p?.[id], disabled: p ? undefined : "phitex watch did not respond", set: wset(id) });
+  const wtoggle = (id: string, label: string, help: string): SettingRow => ({ id: `w-${id}`, label, help, kind: "toggle", value: !!p?.[id], disabled: p ? undefined : tr("vscode.phitex_watch_did_not"), set: wset(id) });
   return [
     {
       title: "Preview",
       rows: [
-        { id: "v-follow", label: "Highlight follows", help: "When the page highlights your editor's position: as the cursor moves, when you select text, or only when you double-click", kind: "choice", options: [["cursor", "Cursor"], ["selection", "Selection"], ["dblclick", "Double-click"]], value: String(c.follow ?? "cursor"), set: set("follow") },
+        { id: "v-follow", label: tr("vscode.highlight_follows"), help: tr("vscode.when_page_highlights_your"), kind: "choice", options: [["cursor", tr("vscode.cursor")], ["selection", tr("vscode.selection")], ["dblclick", tr("vscode.double_click")]], value: String(c.follow ?? "cursor"), set: set("follow") },
       ],
     },
     {
       title: "Project",
       rows: [
-        { id: "v-tex", label: "Engine", help: "Auto uses the % !TEX program line in the main file if there is one, and otherwise picks the engine the preamble needs", kind: "choice", options: [["auto", "Auto"], ["pdflatex", "pdfLaTeX"], ["xelatex", "XeLaTeX"]], value: String(c.texEngine ?? "auto"), set: set("texEngine") },
+        { id: "v-tex", label: tr("vscode.engine"), help: tr("vscode.auto_uses_tex_program"), kind: "choice", options: [["auto", tr("vscode.auto")], ["pdflatex", "pdfLaTeX"], ["xelatex", "XeLaTeX"]], value: String(c.texEngine ?? "auto"), set: set("texEngine") },
       ],
     },
     {
       title: "Builds",
       rows: [
-        { id: "v-engine", label: "Engine backend", help: "Wasm runs PhiTeX in WebAssembly inside VS Code. Native runs the phitex command on this machine (phitex watch). Takes effect the next time you open the preview.", kind: "choice", options: [["builtin", "Wasm"], ["phitex watch", "Native"]], value: String(c.engine ?? "builtin"), set: set("engine") },
+        { id: "v-engine", label: tr("vscode.engine_backend"), help: tr("vscode.wasm_runs_phitex_webassembly"), kind: "choice", options: [["builtin", "Wasm"], ["phitex watch", tr("vscode.native")]], value: String(c.engine ?? "builtin"), set: set("engine") },
         {
           id: "v-threads",
-          label: "Threads",
-          help: "Takes effect the next time you open the preview. Automatic uses one thread per core (up to 4) for the Wasm engine and one thread for the native engine. The output is the same with any number of threads.",
+          label: tr("vscode.threads"),
+          help: tr("vscode.takes_effect_next_time"),
           kind: "select",
-          options: [["0", `Automatic (at most ${Math.min(4, cores)})`], ...Array.from({ length: cores }, (_, i): [string, string] => [String(i + 1), String(i + 1)])],
+          options: [["0", tr("vscode.automatic_at_most", { n: Math.min(4, cores) })], ...Array.from({ length: cores }, (_, i): [string, string] => [String(i + 1), String(i + 1)])],
           value: String(c.threads ?? 0),
           set: (v) => set("threads")(Number(v)),
         },
-        { id: "v-path", label: "phitex command", help: "The phitex.path setting, used by the native engine", kind: "action", button: c.path ? String(c.path) : "phitex", set: open("path") },
-        { id: "v-graph", label: "Remember build state", help: watch ? "The phitex.graph setting applies to the Wasm engine. The native engine has its own setting (phitex config graph)." : "Remember each document's build state between sessions, so reopening it only rebuilds what changed (phitex.graph)", kind: "toggle", value: c.graph !== false, set: set("graph") },
-        { id: "v-trace", label: "Trace", help: "Log every request and page, with timings, to the PhiTeX output", kind: "toggle", value: c.trace === true, set: set("trace") },
-        ...(watch ? [wtoggle("watch-write", "Write the PDF to the folder", "After each build, phitex watch writes the PDF and its .synctex.gz to the folder. Takes effect the next time phitex watch starts."), wtoggle("synctex", "Write a SyncTeX file with the PDF", "Writes JOB.synctex.gz next to the PDF so PDF viewers can jump to the source.")] : []),
+        { id: "v-path", label: tr("vscode.phitex_command"), help: tr("vscode.phitex_path_setting_used"), kind: "action", button: c.path ? String(c.path) : "phitex", set: open("path") },
+        { id: "v-graph", label: tr("vscode.remember_build_state"), help: watch ? tr("vscode.phitex_graph_setting_applies") : tr("vscode.remember_each_document_s"), kind: "toggle", value: c.graph !== false, set: set("graph") },
+        { id: "v-trace", label: tr("vscode.trace"), help: tr("vscode.log_every_request_page"), kind: "toggle", value: c.trace === true, set: set("trace") },
+        ...(watch ? [wtoggle("watch-write", tr("vscode.write_pdf_folder"), tr("vscode.after_each_build_phitex")), wtoggle("synctex", tr("vscode.write_synctex_file_with"), tr("vscode.writes_job_synctex_gz"))] : []),
       ],
     },
-    { title: "Packages", rows: [{ id: "v-cache", label: "Cache", help: "Shows the stored packages and formats with their sizes, and lets you clear one cache or all of them", kind: "action", button: "Clear cache…", set: () => up({ t: "cmd", cmd: "phitex.clearCache" }) }] },
-    { title: "Updates and tips", rows: watch ? [wtoggle("update-check", "Tell me when a new PhiTeX version is out", "phitex watch checks once a day")] : [] },
+    { title: "Packages", rows: [{ id: "v-cache", label: tr("vscode.cache"), help: tr("vscode.shows_stored_packages_formats"), kind: "action", button: tr("vscode.clear_cache"), set: () => up({ t: "cmd", cmd: "phitex.clearCache" }) }] },
+    { title: "Updates and tips", rows: watch ? [wtoggle("update-check", tr("vscode.tell_me_when_new"), tr("vscode.phitex_watch_checks_once"))] : [] },
   ];
 }
 
@@ -372,7 +383,7 @@ compare = new Compare<string>({
     // (the files as they are first, then each edit: the extension host's, compare.ts)
     if (!asked) (asked = new Promise<void>((ok) => (gotTexts = ok))), up({ t: "cmp-texts" });
     await asked;
-    say(`Reading ${v.slice(0, 7)}'s files…`);
+    say(tr("vscode.reading_s_files", { commit: v.slice(0, 7) }));
     const r = await relay.request({ op: "vsc-files", rev: v, files: Object.keys(now.files) });
     if (!r.ok) throw new Error(r.error ?? "git did not answer");
     const files = (r.json as unknown as { files: Record<string, string> }).files;

@@ -4,6 +4,8 @@
 // builds with them: the editor's content script, the dashboard's folders
 // (callout.ts, the popovers, too).
 
+import { lang, locale, localize, tr } from "./common/viewer/i18n/index.ts";
+
 export function h<K extends keyof HTMLElementTagNameMap>(tag: K, attrs: Record<string, string> = {}, ...kids: (Node | string)[]): HTMLElementTagNameMap[K] {
   const el = document.createElement(tag);
   for (const [k, v] of Object.entries(attrs)) el.setAttribute(k, v);
@@ -101,7 +103,7 @@ export const icon = (name: string, cls = "") => h("span", { class: `material-sym
 
 /** A dropdown menu under `anchor`: its items (null actions left out), "-" a divider. */
 export function menu(anchor: HTMLElement, items: ([string | Node, (() => void) | null] | "-")[]) {
-  const ul = h("ul", { class: "dropdown-menu dropdown-menu-sm-width show olf-menu", role: "menu" });
+  const ul = localize(h("ul", { class: "dropdown-menu dropdown-menu-sm-width show olf-menu", role: "menu" }));
   for (const item of items) {
     if (item === "-") {
       ul.append(h("li", {}, h("hr", { class: "dropdown-divider" })));
@@ -148,16 +150,16 @@ export type DialogOptions = {
 /** A modal: resolves to its input's value, trimmed ("" without one), on OK; null on cancel. */
 export function dialog(o: DialogOptions): Promise<string | null> {
   return new Promise((resolve) => {
-    const input = o.input === undefined ? null : h("input", { class: "form-control", type: "text", "aria-label": "Folder name" });
+    const input = o.input === undefined ? null : h("input", { class: "form-control", type: "text", "aria-label": tr("dom.folder_name") });
     if (input) input.value = o.input!;
     const error = h("div", { class: "olf-error small" });
     const ok = h("button", { type: "submit", class: `btn ${o.danger ? "btn-danger" : "btn-primary"}` }, o.ok);
-    const cancel = h("button", { type: "button", class: "btn btn-secondary" }, "Cancel");
+    const cancel = h("button", { type: "button", class: "btn btn-secondary" }, tr("dom.cancel"));
     const form = h("form", { class: "modal-content" },
       h("div", { class: "modal-header" }, h("h4", { class: "modal-title" }, o.title)),
       h("div", { class: "modal-body" }, ...(o.text ? [h("p", { class: "mb-0" }, o.text)] : []), ...(input ? [input, error] : []), ...(o.extra ? [o.extra] : [])),
       h("div", { class: "modal-footer" }, ...(o.cancel === false ? [] : [cancel]), ok));
-    const modal = h("div", { class: "modal fade show d-block project-list-modal olf-modal", role: "dialog", "aria-modal": "true", tabindex: "-1" }, h("div", { class: "modal-dialog" }, form));
+    const modal = localize(h("div", { class: "modal fade show d-block project-list-modal olf-modal", role: "dialog", "aria-modal": "true", tabindex: "-1" }, h("div", { class: "modal-dialog" }, form)));
     const backdrop = h("div", { class: "modal-backdrop fade show" });
     const check = () => {
       const why = input && o.validate ? o.validate(input.value) : null;
@@ -195,8 +197,8 @@ export const COLOURS = ["#A7B1C2", "#F04343", "#DD8A3E", "#E4CA3E", "#33CF67", "
 
 /** A colour picker, as Overleaf's: swatches, and a custom one; `.value` the colour picked. */
 export function colourPicker(initial: string): HTMLElement & { value: string } {
-  const el = Object.assign(h("div", { class: "olf-colours", role: "radiogroup", "aria-label": "Colour" }), { value: initial });
-  const custom = h("input", { type: "color", class: "olf-colour olf-colour-custom", title: "Another colour", "aria-label": "Another colour" });
+  const el = Object.assign(h("div", { class: "olf-colours", role: "radiogroup", "aria-label": tr("dom.colour") }), { value: initial });
+  const custom = h("input", { type: "color", class: "olf-colour olf-colour-custom", title: tr("dom.another_colour"), "aria-label": tr("dom.another_colour") });
   const pick = (c: string) => {
     el.value = c;
     for (const b of el.querySelectorAll<HTMLElement>(".olf-colour")) b.classList.toggle("selected", b.dataset.c?.toLowerCase() === c.toLowerCase());
@@ -214,7 +216,7 @@ export function colourPicker(initial: string): HTMLElement & { value: string } {
   return el;
 }
 
-const rtf = new Intl.RelativeTimeFormat(undefined, { numeric: "auto" });
+const rtf = new Intl.RelativeTimeFormat(lang() === "en" ? undefined : locale(), { numeric: "auto" });
 /** "3 days ago", as Overleaf's own dates say it (`at`: ISO, or ms since the epoch). */
 export function ago(at: string | number): string {
   const s = ((typeof at === "number" ? at : Date.parse(at)) - Date.now()) / 1000;

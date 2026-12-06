@@ -6,15 +6,19 @@
 // bundles it, the content scripts and the popup load it.
 
 /** The terms' version: bump it to ask again. */
+
+import { tr } from "./common/viewer/i18n/index.ts";
 export const TERMS = 1;
 
 /** What the user ticks. */
-export const AGREE = "I understand this is an unofficial, experimental extension, provided as is, without any warranty, and I use it at my own risk.";
+export const AGREE = tr("terms.i_understand_this_unofficial");
 
 /** The licence and the warranty, as the dialogs say them (`license`: the full licence's address). */
 export function asIs(license: string): DocumentFragment {
-  const a = Object.assign(document.createElement("a"), { href: license, target: "_blank", rel: "noopener", textContent: "full license" });
+  const a = Object.assign(document.createElement("a"), { href: license, target: "_blank", rel: "noopener", textContent: tr("terms.full_license") });
   const f = document.createDocumentFragment();
-  f.append("Free software under the GNU AGPL, version 3 only (", a, "), provided as is, without any warranty (its sections 15 and 16). The authors bear no responsibility for its use.");
+  // (the link where {link} is in the sentence)
+  const [before, after] = tr("terms.free_software_link", { link: "\u0000" }).split("\u0000");
+  f.append(before, a, after ?? "");
   return f;
 }

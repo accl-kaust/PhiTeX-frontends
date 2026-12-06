@@ -30,7 +30,7 @@ import { loadSort, saveSort, sortCompare, statusCell, statusHeader, type Sort } 
 import { Folders, type Backend } from "./sync.ts";
 import { renderTable } from "./table.ts";
 import { forget, pending, remember, watchCreated } from "./created.ts";
-
+import { tr as l10n } from "../common/viewer/i18n/index.ts";
 const MOUNTED = "data-olf-mounted";
 const CACHE = "phitex:folders:state";
 export const PAGE = 20;
@@ -141,16 +141,16 @@ export function mount(opts: MountOptions = {}): () => void {
     async deleteStorage() {
       const n = Object.keys(folders.state.folders).length;
       const yes = await dialog({
-        title: `Delete ${PROJECT_NAME}?`,
-        text: `This deletes your folders (${n}) and project statuses. The project ${PROJECT_NAME} will be moved to Overleaf's trash, where you can restore it to get them back or delete it permanently. Your projects themselves are not affected.`,
-        ok: "Move to trash",
+        title: l10n("olfolders.delete_3", { project: PROJECT_NAME }),
+        text: l10n("olfolders.this_deletes_your_folders", { n, project: PROJECT_NAME }),
+        ok: l10n("olfolders.move_trash"),
         danger: true,
       });
       if (yes === null || !storage.trash) return;
       try {
         await storage.trash();
       } catch (e) {
-        return void dialog({ title: `Couldn't delete ${PROJECT_NAME}`, text: `${(e as Error).message ?? e}.`, ok: "OK", cancel: false });
+        return void dialog({ title: l10n("olfolders.couldn_t_delete", { project: PROJECT_NAME }), text: `${(e as Error).message ?? e}.`, ok: "OK", cancel: false });
       }
       // (the dashboard read again, without it: the next change asks before making one anew)
       writeCache(empty());
@@ -208,19 +208,19 @@ export function mount(opts: MountOptions = {}): () => void {
     async create(parent) {
       // (the terms first, then the folder's name)
       if (!(await v.agree())) return;
-      const name = await dialog({ title: parent ? `New folder in ${pathOf(v.state, parent)}` : "New folder", input: "", ok: "Create", validate: (s) => invalid(v.state, parent, s) });
+      const name = await dialog({ title: parent ? l10n("olfolders.new_folder_2", { path: pathOf(v.state, parent) }) : l10n("olfolders.new_folder"), input: "", ok: l10n("olfolders.create"), validate: (s) => invalid(v.state, parent, s) });
       if (name !== null) await v.change({ op: "create", id: newId(), parent, name });
     },
     async rename(id) {
       const f = v.state.folders[id];
-      const name = await dialog({ title: "Rename folder", input: f.name, ok: "Rename", validate: (s) => invalid(v.state, f.parent, s, id) });
+      const name = await dialog({ title: l10n("olfolders.rename_folder"), input: f.name, ok: l10n("olfolders.rename"), validate: (s) => invalid(v.state, f.parent, s, id) });
       if (name !== null && name !== f.name) await v.change({ op: "rename", id, name });
     },
     async remove(id) {
       const sub = subtree(v.state, id).size - 1;
-      const where = v.state.folders[id].parent ? `"${v.state.folders[v.state.folders[id].parent!].name}"` : "the top level";
-      const text = `Its projects${sub ? `, including those in the ${sub} folder${sub > 1 ? "s" : ""} inside it,` : ""} are not deleted. They will move to ${where}.`;
-      if ((await dialog({ title: `Delete folder "${v.state.folders[id].name}"?`, text, ok: "Delete", danger: true })) === null) return;
+      const where = v.state.folders[id].parent ? `"${v.state.folders[v.state.folders[id].parent!].name}"` : l10n("olfolders.top_level");
+      const text = l10n(sub ? "olfolders.delete_folder_text_sub" : "olfolders.delete_folder_text", { n: sub, where });
+      if ((await dialog({ title: l10n("olfolders.delete_folder_2", { name: v.state.folders[id].name }), text, ok: l10n("olfolders.delete_2"), danger: true })) === null) return;
       // (a folder deleted: its projects move up to its parent, as in a file manager)
       const parent = v.state.folders[id].parent;
       const inside = Object.keys(v.state.projects).filter((p) => subtree(v.state, id).has(v.state.projects[p]));
@@ -318,8 +318,8 @@ export function mount(opts: MountOptions = {}): () => void {
 
   folders.onError = (e) =>
     dialog(e instanceof NewerFormat
-      ? { title: "Update PhiTeX Instant", text: `${e.message} to change them.`, ok: "OK", cancel: false }
-      : { title: "Couldn't save the folders", text: `${e.message}. Your changes are kept here and will be saved with your next change.`, ok: "OK", cancel: false });
+      ? { title: l10n("olfolders.update_phitex_instant"), text: l10n("olfolders.change_them", { error: e.message }), ok: "OK", cancel: false }
+      : { title: l10n("olfolders.couldn_t_save_folders_2"), text: l10n("olfolders.your_changes_are_kept", { error: e.message }), ok: "OK", cancel: false });
   const unsubscribe = folders.subscribe((s) => {
     if (loaded) writeCache(s);
     update();
@@ -336,7 +336,7 @@ export function mount(opts: MountOptions = {}): () => void {
         update();
       })
       .catch((e) => {
-        v.error = e instanceof NewerFormat ? `${e.message}.` : `Couldn't load the folders: ${e?.message ?? e}`;
+        v.error = e instanceof NewerFormat ? `${e.message}.` : l10n("olfolders.couldn_t_load_folders", { error: e?.message ?? e });
         update();
       });
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", load, { once: true });
@@ -511,7 +511,7 @@ function searchMarks(v: View, items: { tr: HTMLElement; id: string | undefined }
       const { words, filters } = v.found.query;
       const terms = (key: string) => filters.filter((f) => f.key === key && !f.not).flatMap((f) => f.values);
       const free = words.split(/\s+/).filter((w) => w.length >= 2);
-      const owners = terms("owner").map((o) => (/^(me|you|mine)$/i.test(o) ? "You" : o));
+      const owners = terms("owner").map((o) => (/^(me|you|mine)$/i.test(o) ? l10n("olfolders.you") : o));
       for (const cell of tr.querySelectorAll(":scope > td.dash-cell-owner")) ranges.push(...termRanges(cell, [...owners, ...free]));
       for (const el of tr.querySelectorAll(":scope > td.dash-cell-name *")) {
         if (el === link || link?.contains(el)) continue;
@@ -533,7 +533,7 @@ function searchMarks(v: View, items: { tr: HTMLElement; id: string | undefined }
 
 /** "in Research › CGRA", a link to that folder: a search result's place. */
 export function pathChip(v: View, folder: Id, where: string): HTMLElement {
-  const a = h("a", { href: `#folder=${folder}`, class: "olf-path", "data-folder": folder, "data-path": where, title: `Open ${where}` }, icon("folder"), where);
+  const a = h("a", { href: `#folder=${folder}`, class: "olf-path", "data-folder": folder, "data-path": where, title: l10n("olfolders.open_2", { where }) }, icon("folder"), where);
   a.onclick = (e) => {
     e.preventDefault();
     e.stopPropagation();
@@ -609,7 +609,7 @@ function dragAndDrop(v: View): () => void {
       const sel = dashboard()?.selectedProjectIds;
       const projects = sel?.has(id) ? [...sel] : [id];
       dragging = { projects };
-      label = projects.length > 1 ? `${projects.length} projects` : (v.projects.get(id)?.name ?? "1 project");
+      label = projects.length > 1 ? l10n("olfolders.n_projects", { n: projects.length }) : (v.projects.get(id)?.name ?? l10n("olfolders.n_projects", { n: 1 }));
     } else return;
     e.dataTransfer!.effectAllowed = "move";
     e.dataTransfer!.setData("text/plain", label);

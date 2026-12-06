@@ -1,9 +1,10 @@
 {
   "manifest_version": 3,
-  "name": "PhiTeX Instant for Overleaf (unofficial)",
+  "name": "__MSG_name__",
   "short_name": "PhiTeX",
   "version": "1.0.5",
-  "description": "Unofficial, experimental: an instant PhiTeX preview beside Overleaf's PDF, and folders for projects. Not affiliated with Overleaf.",
+  "description": "__MSG_description__",
+  "default_locale": "en",
   "minimum_chrome_version": "116",
   "permissions": [
     "storage",
@@ -85,6 +86,7 @@
         "dist/common/strippages.js",
         "dist/common/viewer/*.js",
         "dist/common/viewer/openings/*.js",
+        "dist/common/viewer/i18n/*.js",
         "fonts/*",
         "shims/*"
       ],
@@ -104,7 +106,7 @@
   },
   "action": {
     "default_popup": "popup.html",
-    "default_title": "PhiTeX Instant (unofficial): settings",
+    "default_title": "__MSG_action_title__",
     "default_icon": {
       "16": "icons/icon16.png",
       "32": "icons/icon32.png"

@@ -6,7 +6,7 @@
 // requests to Overleaf itself.
 
 import { readZip } from "./common/zip.ts";
-
+import { tr } from "./common/viewer/i18n/index.ts";
 /**
  * An answer fetched as the page (content-main.ts pageFetch): what its
  * readers use of a Response. Chrome's is its fetch's Response; Firefox's is
@@ -81,7 +81,7 @@ export async function versions(base: string, fetcher: PageFetch, count = 40, bef
     const files = u.pathnames ?? [];
     out.push({
       v: u.toV,
-      title: files.length ? files.slice(0, 3).join(", ") + (files.length > 3 ? ` +${files.length - 3}` : "") : "files added, moved or deleted",
+      title: files.length ? files.slice(0, 3).join(", ") + (files.length > 3 ? ` +${files.length - 3}` : "") : tr("olhistory.files_added_moved_or"),
       at: u.meta.end_ts,
       who: (u.meta.users ?? []).map(name),
       label: false,

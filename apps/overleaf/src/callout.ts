@@ -8,6 +8,7 @@
 // script alike (both import this).
 
 import { h } from "./dom.ts";
+import { localize } from "./common/viewer/i18n/index.ts";
 
 export type CalloutOptions = {
   /** Its element's id: one of each at a time. */
@@ -47,7 +48,7 @@ export function callout(o: CalloutOptions): Callout {
   if (o.actions?.length) body.append(h("div", { class: "phitex-callout-actions" }, ...o.actions));
   const el = h("div", { id: o.id, class: `popover bs-popover-bottom show phitex-callout${o.shiny ? " shiny" : ""}${o.inside ? " inside" : ""}`, role: "dialog", "aria-label": o.label },
     h("div", { class: "phitex-callout-clip" }, h("div", { class: "popover-header" }, ...o.header), body));
-  document.body.append(el);
+  document.body.append(localize(el));
   const pulse = o.pulse === undefined ? (o.shiny ? o.anchor : null) : o.pulse;
   pulse?.classList.add("phitex-pulse");
   const place = () => {

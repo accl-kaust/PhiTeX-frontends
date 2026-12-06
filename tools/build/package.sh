@@ -18,7 +18,7 @@ mkdir -p build
 rm -f "$out"
 
 if grep -q localhost build/overleaf/manifest.json; then echo "manifest has localhost: not a release build" >&2; exit 1; fi
-files=(manifest.json popup.html engine.html LICENSE.txt NOTICE.txt icons fonts shims dist texmf packs minted formats shelf-index.tsv.gzdata shelf-packs.tsv.gzdata shelf-release.json)
+files=(manifest.json popup.html engine.html LICENSE.txt NOTICE.txt icons _locales fonts shims dist texmf packs minted formats shelf-index.tsv.gzdata shelf-packs.tsv.gzdata shelf-release.json)
 for f in "${files[@]}"; do [ -e "build/overleaf/$f" ] || { echo "missing build/overleaf/$f" >&2; exit 1; }; done
 [ -s build/overleaf/dist/core1.wasm ] || { echo "no core1.wasm (tools/build/build.sh)" >&2; exit 1; }
 ls build/overleaf/formats/pdflatex-*.gzdata > /dev/null 2>&1 || { echo "no pdfLaTeX format in build/overleaf/formats (tools/build/make-formats.sh)" >&2; exit 1; }

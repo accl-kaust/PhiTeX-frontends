@@ -13,7 +13,7 @@ import { parsePorcelain, sourceFiles, type BlameCommit, type BlameData, type Bla
 import type { Commit } from "../../../common/src/viewer/commits.ts";
 import type { CoreRes } from "../../../common/src/viewer/session.ts";
 import { readProject } from "./project.ts";
-
+import { tr } from "../../../common/src/viewer/i18n/index.ts";
 /** `git ARGS` in `cwd`, `input` on its standard input: its output, or why it failed. */
 export function git(cwd: string, args: string[], input?: string): Promise<{ ok: boolean; out: string; err: string }> {
   return new Promise((done) => {
@@ -43,7 +43,7 @@ export async function blame(folder: string, files: string[], open: (path: string
   const how = [...(opts.ws !== "count" ? ["-w"] : []), ...(opts.moved !== "mover" ? ["-M"] : []), ...(opts.skip ?? []).filter((r) => /^[0-9a-f]{7,40}$/.test(r)).flatMap((r) => ["--ignore-rev", r])];
   const textOf = async (_: string, file: string) => open(join(folder, file)) ?? (await readFile(join(folder, file), "utf8").catch(() => undefined));
   const inside = await git(folder, ["rev-parse", "--is-inside-work-tree"]);
-  if (!inside.ok) return { ok: false, error: "No git history here. This folder is not a git repository." };
+  if (!inside.ok) return { ok: false, error: tr("vscode.no_git_history_here_2") };
   const commits: BlameCommit[] = [];
   const at = new Map<string, number>();
   const index = (c: BlameCommit) => {
@@ -155,7 +155,7 @@ export async function sources(folder: string, main: string, open: (path: string)
  */
 export async function log(folder: string, skip: number, limit: number): Promise<CoreRes> {
   const r = await git(folder, ["log", "--topo-order", "--all", `--skip=${skip}`, `-n${limit}`, "--format=%H%x00%h%x00%P%x00%an%x00%ae%x00%at%x00%s%x00%D%x1e"]);
-  if (!r.ok) return { ok: false, error: /not a git repository/.test(r.err) ? "No git repository here. Changes compares the versions you commit." : /does not have any commits/.test(r.err) ? "No commits yet. Make a first commit, and later changes will show up here." : r.err.trim() };
+  if (!r.ok) return { ok: false, error: /not a git repository/.test(r.err) ? tr("vscode.no_git_repository_here") : /does not have any commits/.test(r.err) ? tr("vscode.no_commits_yet_make") : r.err.trim() };
   const commits: Commit[] = r.out
     .split("\x1e")
     .map((l) => l.replace(/^\n/, ""))

@@ -5,6 +5,7 @@
 // pages, which the webview draws).
 
 import * as vscode from "vscode";
+import { dir, lang } from "../../../common/src/viewer/i18n/index.ts";
 import type { CoreEvent, CoreRes, CoreTransport } from "../../../common/src/viewer/session.ts";
 import type { Down, Up } from "./webview.ts";
 import { latexdiff } from "./compare.ts";
@@ -16,10 +17,11 @@ export function viewHtml(view: vscode.Webview, ext: vscode.Uri, engine: "builtin
   const root = view.asWebviewUri(ext).toString().replace(/\/?$/, "/");
   const nonce = Math.random().toString(36).slice(2);
   const src = view.cspSource;
-  return `<!doctype html><html><head><meta charset="utf-8">
+  // (the preview's language, the extension host's (lang.ts): the webview's i18n reads __PHITEX_LANG__ as it loads)
+  return `<!doctype html><html lang="${lang()}" dir="${dir()}"><head><meta charset="utf-8">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src ${src} data: blob:; font-src ${src} data:; style-src ${src} 'unsafe-inline'; script-src 'nonce-${nonce}' ${src} 'wasm-unsafe-eval'; connect-src ${src};">
 <meta name="viewport" content="width=device-width, initial-scale=1"></head>
-<body style="margin:0;height:100vh"><script nonce="${nonce}">window.PHITEX_ROOT=${JSON.stringify(root)};window.PHITEX_FONTS=${JSON.stringify(root + "fonts/")};window.PHITEX_ENGINE=${JSON.stringify(engine)};${at ? `window.PHITEX_AT=${JSON.stringify(at)};` : ""}</script><script nonce="${nonce}" src="${root}dist/webview.js"></script></body></html>`;
+<body style="margin:0;height:100vh"><script nonce="${nonce}">window.__PHITEX_LANG__=${JSON.stringify(lang())};window.__PHITEX_LANG_PREF__=${JSON.stringify(vscode.workspace.getConfiguration("phitex").get<string>("language") ?? "auto")};window.PHITEX_ROOT=${JSON.stringify(root)};window.PHITEX_FONTS=${JSON.stringify(root + "fonts/")};window.PHITEX_ENGINE=${JSON.stringify(engine)};${at ? `window.PHITEX_AT=${JSON.stringify(at)};` : ""}</script><script nonce="${nonce}" src="${root}dist/webview.js"></script></body></html>`;
 }
 
 /** A core a preview's relay can stop hearing: `onEvent` gives back the call that stops its events. */
@@ -91,7 +93,7 @@ export function relay(view: vscode.WebviewPanel, core: Relayed, folder: string, 
 }
 
 /** The settings the preview's Settings dialog shows and sets: VS Code's `phitex.*`. */
-const SETTINGS = ["engine", "texEngine", "follow", "threads", "main", "path", "trace", "graph", "darkPdf", "opening", "underline"];
+const SETTINGS = ["language", "engine", "texEngine", "follow", "threads", "main", "path", "trace", "graph", "darkPdf", "opening", "underline"];
 
 /** Their values now, and this machine's cores (Threads' list). */
 function settingsNow(): CoreRes {

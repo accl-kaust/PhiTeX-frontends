@@ -8,6 +8,7 @@
 // hidden from React's first render), and posts each change; and is asked
 // here to save the tip turned off.
 
+import "./lang.ts";
 import { folderConsent, folderTip, searchTip } from "./intro.ts";
 import { mount } from "./ui.ts";
 import { readLocal } from "../common/format.ts";

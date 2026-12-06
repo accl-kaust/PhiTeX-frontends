@@ -1,8 +1,8 @@
 {
   "name": "phitex",
-  "displayName": "PhiTeX ⚡ Instant LaTeX Preview",
+  "displayName": "%vscodepkg.display_name%",
   "icon": "icon.png",
-  "description": "Instant LaTeX preview: pages update as you type, built by PhiTeX right inside VS Code.",
+  "description": "%vscodepkg.description%",
   "version": "1.0.5",
   "publisher": "accl-kaust",
   "license": "AGPL-3.0-only",
@@ -46,7 +46,7 @@
     "commands": [
       {
         "command": "phitex.preview",
-        "title": "Open preview",
+        "title": "%vscodepkg.cmd.preview%",
         "category": "PhiTeX",
         "icon": {
           "light": "media/phi-light.svg",
@@ -55,54 +55,54 @@
       },
       {
         "command": "phitex.stop",
-        "title": "Stop",
+        "title": "%vscodepkg.cmd.stop%",
         "category": "PhiTeX"
       },
       {
         "command": "phitex.restart",
-        "title": "Restart",
+        "title": "%vscodepkg.cmd.restart%",
         "category": "PhiTeX"
       },
       {
         "command": "phitex.switchEngine",
-        "title": "Switch engine (Wasm ↔ Native)",
+        "title": "%vscodepkg.cmd.switchEngine%",
         "category": "PhiTeX"
       },
       {
         "command": "phitex.savePdf",
-        "title": "Download PDF",
+        "title": "%vscodepkg.cmd.savePdf%",
         "category": "PhiTeX"
       },
       {
         "command": "phitex.chooseMain",
-        "title": "Choose main file…",
+        "title": "%vscodepkg.cmd.chooseMain%",
         "category": "PhiTeX"
       },
       {
         "command": "phitex.showLog",
-        "title": "View log",
+        "title": "%vscodepkg.cmd.showLog%",
         "category": "PhiTeX"
       },
       {
         "command": "phitex.menu",
-        "title": "Show actions",
+        "title": "%vscodepkg.cmd.menu%",
         "category": "PhiTeX"
       },
       {
         "command": "phitex.rebuild",
-        "title": "Clean rebuild",
+        "title": "%vscodepkg.cmd.rebuild%",
         "category": "PhiTeX",
         "enablement": "phitex.lsp"
       },
       {
         "command": "phitex.caches",
-        "title": "Clear cache…",
+        "title": "%vscodepkg.cmd.caches%",
         "category": "PhiTeX",
         "enablement": "phitex.lsp"
       },
       {
         "command": "phitex.clearCache",
-        "title": "Clear cache…",
+        "title": "%vscodepkg.cmd.clearCache%",
         "category": "PhiTeX",
         "enablement": "phitex.lsp"
       }
@@ -145,21 +145,21 @@
           ],
           "default": "builtin",
           "markdownEnumDescriptions": [
-            "Runs inside VS Code (WebAssembly). Nothing to install, and pages update as you type.",
-            "Runs `phitex watch` from the `phitex` command. Faster on large documents. Pages update when a file is saved, so turn on auto-save."
+            "%vscodepkg.conf.engine.enum0%",
+            "%vscodepkg.conf.engine.enum1%"
           ],
-          "description": "Which engine builds the preview."
+          "description": "%vscodepkg.conf.engine%"
         },
         "phitex.path": {
           "type": "string",
           "scope": "machine",
           "default": "phitex",
-          "description": "The phitex command used by the native engine: a name on your PATH or a full path."
+          "description": "%vscodepkg.conf.path%"
         },
         "phitex.trace": {
           "type": "boolean",
           "default": false,
-          "markdownDescription": "Log every request, page drawn and event, with timings, to the PhiTeX output. Useful for bug reports."
+          "markdownDescription": "%vscodepkg.conf.trace%"
         },
         "phitex.texEngine": {
           "type": "string",
@@ -169,28 +169,28 @@
             "xelatex"
           ],
           "enumDescriptions": [
-            "Use what the project needs: the `% !TEX program = …` comment in its main file if there is one, XeLaTeX if its preamble loads packages such as fontspec, unicode-math or polyglossia, and pdfLaTeX otherwise.",
-            "Use pdfLaTeX for every project. A `% !TEX program` comment still takes precedence.",
-            "Use XeLaTeX for every project. A `% !TEX program` comment still takes precedence."
+            "%vscodepkg.conf.texEngine.enum0%",
+            "%vscodepkg.conf.texEngine.enum1%",
+            "%vscodepkg.conf.texEngine.enum2%"
           ],
           "default": "auto",
-          "markdownDescription": "The TeX engine the Wasm engine uses. A `% !TEX program = …` comment in the main file takes precedence. The native engine chooses its own."
+          "markdownDescription": "%vscodepkg.conf.texEngine%"
         },
         "phitex.main": {
           "type": "string",
           "default": "",
-          "markdownDescription": "The project's main `.tex` file, relative to its folder. If empty, PhiTeX uses the `% !TEX root` comment in the open file, or else the folder's only file with `\\documentclass`. If there are several, the preview builds the most likely one and asks you to confirm it above the pages. You can choose there, in the preview's ⚙ Settings, or with **PhiTeX: Choose main file…**. Your choice is remembered for the folder."
+          "markdownDescription": "%vscodepkg.conf.main%"
         },
         "phitex.threads": {
           "type": "integer",
           "default": 0,
           "minimum": 0,
-          "markdownDescription": "The number of engine threads. With `0`, the Wasm engine uses one thread per core, up to 4 for now, and the native engine (`phitex` on your PATH) uses one thread."
+          "markdownDescription": "%vscodepkg.conf.threads%"
         },
         "phitex.graph": {
           "type": "boolean",
           "default": true,
-          "markdownDescription": "Remember each document's build state between sessions, so reopening a document only rebuilds what changed since you closed it. Applies to the Wasm engine. For the native engine, use `phitex config graph`. Stored in this workspace's storage, for up to 16 documents."
+          "markdownDescription": "%vscodepkg.conf.graph%"
         },
         "phitex.follow": {
           "type": "string",
@@ -201,11 +201,11 @@
           ],
           "default": "cursor",
           "markdownEnumDescriptions": [
-            "Highlight the words at the cursor whenever it stops moving.",
-            "Highlight only the text you select.",
-            "Don't highlight as you move. Double-click a page to open its source."
+            "%vscodepkg.conf.follow.enum0%",
+            "%vscodepkg.conf.follow.enum1%",
+            "%vscodepkg.conf.follow.enum2%"
           ],
-          "description": "When the pages highlight your position in the source."
+          "description": "%vscodepkg.conf.follow%"
         },
         "phitex.darkPdf": {
           "type": "string",
@@ -215,24 +215,45 @@
             "theme"
           ],
           "enumDescriptions": [
-            "Normal pages",
-            "Dark pages. Figures and photos are inverted too.",
-            "Dark pages when VS Code uses a dark theme"
+            "%vscodepkg.conf.darkPdf.enum0%",
+            "%vscodepkg.conf.darkPdf.enum1%",
+            "%vscodepkg.conf.darkPdf.enum2%"
           ],
           "default": "off",
-          "description": "Show the preview's pages in dark colours."
+          "description": "%vscodepkg.conf.darkPdf%"
         },
         "phitex.opening": {
           "type": "string",
           "default": "random",
           "pattern": "^(random|all|off|(phitex|terminal|win98|mac9|dos|typewriter|plane|ink|tetris|glyphs|kaust|badapple)(,(phitex|terminal|win98|mac9|dos|typewriter|plane|ink|tetris|glyphs|kaust|badapple))*)$",
           "patternErrorMessage": "random, all, off, or looks comma separated: phitex, terminal, win98, mac9, dos, typewriter, plane, ink, tetris, glyphs, kaust, badapple",
-          "markdownDescription": "The loading animation that plays while the first page is being built. A different one plays each time. Use `random` (the default, every animation except Bad Apple), `all`, `off` for none, or a comma-separated list such as `tetris,badapple`. Available: `phitex`, `terminal`, `win98`, `mac9`, `dos`, `typewriter`, `plane`, `ink`, `tetris`, `glyphs`, `kaust`, `badapple`. You can preview each one in the preview's Settings › View."
+          "markdownDescription": "%vscodepkg.conf.opening%"
         },
         "phitex.underline": {
           "type": "boolean",
           "default": true,
-          "description": "Underline errors and warnings on the pages with a wavy line."
+          "description": "%vscodepkg.conf.underline%"
+        },
+        "phitex.language": {
+          "type": "string",
+          "enum": [
+            "auto",
+            "en",
+            "ar",
+            "zh-CN",
+            "hi",
+            "es"
+          ],
+          "enumItemLabels": [
+            "%vscodepkg.conf.language.auto%",
+            "English",
+            "العربية",
+            "中文",
+            "हिन्दी",
+            "Español"
+          ],
+          "default": "auto",
+          "markdownDescription": "%vscodepkg.conf.language%"
         }
       }
     }

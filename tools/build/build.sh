@@ -51,7 +51,7 @@ step "Checking the formats against both cores"
 tools/sandbox --net tools/build/check-formats.sh "$formats" "$core" "$core1"
 rm -rf build/overleaf && mkdir -p build/overleaf/dist build/overleaf/formats
 # (the extension's own files, as they are: its pages and icons)
-cp -r apps/overleaf/{popup.html,engine.html,firefox-bg.html,icons} build/overleaf/
+cp -r apps/overleaf/{popup.html,engine.html,firefox-bg.html,icons,_locales} build/overleaf/
 cp "$core" build/overleaf/dist/core.wasm
 cp "$core1" build/overleaf/dist/core1.wasm
 cp "$diff" build/overleaf/dist/diff.wasm

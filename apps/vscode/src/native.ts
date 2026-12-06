@@ -8,7 +8,7 @@
 import { execFile } from "node:child_process";
 import { accessSync, constants, statSync } from "node:fs";
 import { delimiter, isAbsolute, join, resolve } from "node:path";
-
+import { tr } from "../../../common/src/viewer/i18n/index.ts";
 /** What the command is: found and able, or why not. */
 export type Native =
   | { ok: true; path: string; version: string }
@@ -75,10 +75,10 @@ export async function probeNative(cmd: string, cwd?: string): Promise<Native> {
 export function nativeProblem(n: Exclude<Native, { ok: true }>): string {
   if (n.why === "missing")
     return n.looked === "the PATH"
-      ? `PhiTeX: There is no "${n.cmd}" command on your PATH, so the native engine (phitex watch) can't start. Install phitex, set phitex.path to its location, or use the Wasm engine, which needs nothing installed.`
-      : `PhiTeX: phitex was not found at ${n.cmd}, the location set in phitex.path, so the native engine (phitex watch) can't start. Install phitex, correct phitex.path, or use the Wasm engine, which needs nothing installed.`;
-  if (n.why === "old") return `PhiTeX: phitex ${n.version} at ${n.path} is too old for the preview because it has no \`watch --lsp\`. Install phitex 1.0 or later, or use the Wasm engine.`;
-  return `PhiTeX: ${n.path} didn't run (\`--version\` failed: ${n.detail || "no output"}). Reinstall phitex, point phitex.path to another copy, or use the Wasm engine.`;
+      ? tr("vscode.phitex_there_no_command", { cmd: n.cmd })
+      : tr("vscode.phitex_phitex_was_not", { cmd: n.cmd });
+  if (n.why === "old") return tr("vscode.phitex_phitex_at_too", { version: n.version, path: n.path });
+  return tr("vscode.native_didn_t_run", { path: n.path, detail: n.detail || tr("vscode.no_output") });
 }
 
 /** Where phitex's install instructions are. */

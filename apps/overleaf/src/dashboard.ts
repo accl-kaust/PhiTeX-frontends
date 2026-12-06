@@ -11,7 +11,7 @@ import { writeLocal } from "./common/format.ts";
 
 if (!/^\/project\/([0-9a-f]{24}|mock)/.test(location.pathname)) {
   const send = async () => {
-    const s = await chrome.storage.local.get(["enabled", "folders", "statusColumn", "hideData", "foldersTipOff", "searchTipSeen", "accepted"]);
+    const s = await chrome.storage.local.get(["enabled", "folders", "statusColumn", "hideData", "foldersTipOff", "searchTipSeen", "accepted", "lang", "olLang"]);
     const settings = {
       on: s.enabled !== false && s.folders !== false,
       status: s.statusColumn === true,
@@ -20,6 +20,9 @@ if (!/^\/project\/([0-9a-f]{24}|mock)/.test(location.pathname)) {
       searchTip: !s.searchTipSeen,
       accepted: s.accepted === TERMS,
       license: chrome.runtime.getURL("LICENSE.txt"),
+      // (the language: the setting, and Overleaf's as the editor last said it; folders/lang.ts)
+      lang: typeof s.lang === "string" ? s.lang : "auto",
+      olLang: typeof s.olLang === "string" ? s.olLang : undefined,
     };
     // (format 1: folders/main.ts reads it)
     writeLocal("phitex:dashboard", 1, settings);

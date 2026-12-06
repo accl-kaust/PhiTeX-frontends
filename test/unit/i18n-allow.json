@@ -1,0 +1,10 @@
+{
+  "//": "Literals the i18n lint (phitex/viewer/tools/i18n-lint.mjs) lets stay English in the extensions, by file (\"*\": any): codes, demos and debug lines, not words a person reads.",
+  "*": ["View", "Preview", "Links", "Loading", "Colours", "Page colours", "Colour lines", "Build", "Project", "Builds", "Packages", "Warnings and errors", "Changes", "Diff", "Blame", "General", "Updates and tips", "Language", "Experimental", "Settings file", "Overleaf", "Hello TeX"],
+  "//*": "The Settings dialog's group titles (names that place rows: phitex/viewer/src/panel.ts SECTIONS, said by groupLabel), and the demo's sample text.",
+  "apps/overleaf/src/engine.ts": ["core worker: ${why}"],
+  "apps/overleaf/src/folders/intro.ts": ["reserch @moh", "Research", "Mohamed B.", "data/folders.json"],
+  "//intro": "The search tip's demo: a typed query and its hit; a file's name.",
+  "apps/overleaf/src/folders/query.ts": ["owner:", "tag:", "status:", "in:", "after:", "before:", "is:"],
+  "//query": "The search's syntax: what a person types."
+}

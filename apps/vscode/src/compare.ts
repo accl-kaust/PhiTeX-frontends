@@ -19,14 +19,14 @@ import { loadDiff, type DiffReq, type DiffReply } from "../../../common/src/view
 import type { GraphStore } from "../../../common/src/wasm/graphs.ts";
 import type { CoreRes } from "../../../common/src/viewer/session.ts";
 import type { Down, Up } from "./webview.ts";
-
+import { tr } from "../../../common/src/viewer/i18n/index.ts";
 /** The extension's root, for the diff wasm (dist/diff.wasm); set by compareHost. */
 let root = "";
 let diffRun: Promise<(r: DiffReq) => DiffReply> | undefined;
 
 /** The `latexdiff` op, answered here as Overleaf's offscreen page answers it. */
 export async function latexdiff(req: DiffReq): Promise<CoreRes> {
-  if (!root) return { ok: false, error: "latexdiff: not available with this engine" };
+  if (!root) return { ok: false, error: tr("vscode.latexdiff_not_available_with") };
   diffRun ??= readFile(join(root, "dist/diff.wasm")).then((b) => loadDiff(b));
   try {
     return { ok: true, json: (await diffRun)(req) } as never;
@@ -99,7 +99,7 @@ export function compareHost(view: vscode.WebviewPanel, p: CompareProject): vscod
   }
 
   async function save(name: string, data: { text?: string; b64?: string }): Promise<void> {
-    const at = await vscode.window.showSaveDialog({ defaultUri: vscode.Uri.file(join(p.folder, name)), title: "PhiTeX: Save the diff" });
+    const at = await vscode.window.showSaveDialog({ defaultUri: vscode.Uri.file(join(p.folder, name)), title: tr("vscode.phitex_save_diff") });
     if (!at) return;
     await writeFile(at.fsPath, data.b64 !== undefined ? Buffer.from(data.b64, "base64") : (data.text ?? ""));
   }
