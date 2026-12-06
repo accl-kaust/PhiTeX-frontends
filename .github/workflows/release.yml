@@ -7,6 +7,12 @@
 #   Firefox Add-ons                     phitex-instant-X.Y.Z-firefox.zip (+ -source.zip)
 #   VS Code Marketplace, Open VSX       phitex-X.Y.Z.vsix
 #
+# A tag vX.Y.Z.N is a patch of the Overleaf extension alone, on X.Y.Z's
+# engine (Chrome, Edge and Firefox take a fourth part; VS Code's Marketplace
+# and Open VSX take semver only): its manifest says X.Y.Z.N, VS Code's
+# package.json still X.Y.Z (its release unchanged), and only the browsers'
+# stores get it.
+#
 # Run it by hand (Actions › release › Run workflow) to redo a tag's release, or
 # only some stores (a store whose upload failed; one already holding the
 # version refuses it again).
@@ -43,6 +49,8 @@ jobs:
       contents: write
     outputs:
       version: ${{ steps.version.outputs.version }}
+      code: ${{ steps.version.outputs.code }}
+      patch: ${{ steps.version.outputs.patch }}
     steps:
       - uses: actions/checkout@v7
         with:
@@ -59,11 +67,15 @@ jobs:
         id: version
         run: |
           v=${TAG#v}
-          for m in apps/overleaf/manifest.base.json apps/vscode/package.json; do
-            got=$(node -p "require('./$m').version")
-            [ "$got" = "$v" ] || { echo "$m says $got, the tag $TAG"; exit 1; }
+          # (vX.Y.Z.N: the Overleaf extension's patch; VS Code's stays X.Y.Z)
+          if [[ $v =~ ^[0-9]+\.[0-9]+\.[0-9]+\.[0-9]+$ ]]; then code=${v%.*} patch=true; else code=$v patch=false; fi
+          for m in apps/overleaf/manifest.base.json:$v apps/vscode/package.json:$code; do
+            got=$(node -p "require('./${m%%:*}').version")
+            [ "$got" = "${m#*:}" ] || { echo "${m%%:*} says $got, the tag $TAG"; exit 1; }
           done
           echo "version=$v" >> "$GITHUB_OUTPUT"
+          echo "code=$code" >> "$GITHUB_OUTPUT"
+          echo "patch=$patch" >> "$GITHUB_OUTPUT"
       - uses: actions/setup-node@v7
         with:
           node-version: 24
@@ -89,7 +101,9 @@ jobs:
         run: |
           v=${{ steps.version.outputs.version }}
           mkdir -p out
-          cp build/phitex-instant-$v.zip build/phitex-instant-$v-firefox.zip build/phitex-instant-$v-source.zip build/phitex-$v.vsix out/
+          cp build/phitex-instant-$v.zip build/phitex-instant-$v-firefox.zip build/phitex-instant-$v-source.zip out/
+          # (a patch of the Overleaf extension: no VS Code package of its own)
+          [ ${{ steps.version.outputs.patch }} = true ] || cp build/phitex-$v.vsix out/
           (cd out && sha256sum * > SHA256SUMS && cat SHA256SUMS)
       - uses: actions/upload-artifact@v5
         with:
@@ -173,7 +187,7 @@ jobs:
 
   vscode:
     needs: build
-    if: contains(inputs.stores || 'chrome edge firefox vscode openvsx', 'vscode')
+    if: contains(inputs.stores || 'chrome edge firefox vscode openvsx', 'vscode') && needs.build.outputs.patch != 'true'
     runs-on: ubuntu-latest
     environment: stores
     steps:
@@ -192,7 +206,7 @@ jobs:
 
   openvsx:
     needs: build
-    if: contains(inputs.stores || 'chrome edge firefox vscode openvsx', 'openvsx')
+    if: contains(inputs.stores || 'chrome edge firefox vscode openvsx', 'openvsx') && needs.build.outputs.patch != 'true'
     runs-on: ubuntu-latest
     environment: stores
     # (trusted publishing: Open VSX trusts this workflow, release.yml in the
