@@ -29,7 +29,7 @@ import { h, html, rich } from "./dom.ts";
 import { filesAt, type Fetched, type PageFetch, type Version } from "./history.ts";
 import { Compare, gate } from "./common/viewer/compare.ts";
 import { fileStem, jobOf } from "./common/viewer/filename.ts";
-import { SUPPORT, unseen, type News } from "./news.ts";
+import { SUPPORT, said, unseen, type News } from "./news.ts";
 import { isNewFor, newsNow, onScreen, tipsNow } from "./onboarding.ts";
 import { Panel, type PanelPrefs, type Prefs, type SettingRow, type SettingsGroup, type ViewPrefs, type ViewState } from "./common/viewer/panel.ts";
 import { resetAll, usable } from "./settings.ts";
@@ -1387,7 +1387,7 @@ function dockInOverleaf(panel: Panel): Dock {
       header: [h("span", { "aria-hidden": "true" }, "✨"), tr("overleaf.what_s_new_phitex_2", { version: items[0].version })],
       // (an item's few inline tags as elements: rich)
       body: [
-        ...items.map((n) => html`<div class="phitex-news-entry"><div class="phitex-news-title">${n.title} <span class="text-muted small">${n.version} · ${n.date}</span></div><ul>${n.items.map((i) => html`<li>${rich(i)}</li>`)}</ul>${thanked(n)}</div>`),
+        ...items.map((n) => html`<div class="phitex-news-entry"><div class="phitex-news-title">${said(n.title)} <span class="text-muted small">${n.version} · ${n.date}</span></div><ul>${n.items.map((i) => html`<li>${rich(said(i))}</li>`)}</ul>${thanked(n)}</div>`),
         html`<div class="small text-muted">${tr("overleaf.from_unofficial_phitex_extension")}</div>`,
       ],
       actions: [...links, ok],
@@ -1641,7 +1641,7 @@ function dockInOverleaf(panel: Panel): Dock {
     }
     // (its menu's "Recompile from scratch": ⚡ Instant's from scratch too, as the
     // hook hears it, by what it asks of Overleaf's server: the "scratch" message)
-    if (rc) rc.title = mode === "phitex" ? tr("overleaf.recompile_overleaf_s_pdf") : (rc.title.startsWith("Recompile Overleaf's PDF") ? "" : rc.title);
+    if (rc) rc.title = mode === "phitex" ? tr("overleaf.recompile_overleaf_s_pdf") : (rc.title === tr("overleaf.recompile_overleaf_s_pdf") ? "" : rc.title);
     // (compact when the full controls do not fit what the toolbar has left: measured here,
     // not taken from Overleaf's own choice, which counts our switch against its room.
     // What the right side needs in full is measured while it is in full: everything
