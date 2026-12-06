@@ -1,11 +1,11 @@
 {
   "name": {
-    "message": "PhiTeX Instant for Overleaf (unofficial)"
+    "message": "PhiTeX Instant para Overleaf (no oficial)"
   },
   "description": {
-    "message": "Unofficial, experimental: an instant PhiTeX preview beside Overleaf's PDF, and folders for projects. Not affiliated with Overleaf."
+    "message": "No oficial y experimental: vista previa instantánea de PhiTeX junto al PDF de Overleaf, y carpetas. Sin relación con Overleaf."
   },
   "action_title": {
-    "message": "PhiTeX Instant (unofficial): settings"
+    "message": "PhiTeX Instant (no oficial): ajustes"
   }
 }

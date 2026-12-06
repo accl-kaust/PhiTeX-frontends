@@ -4,7 +4,10 @@ import { readFileSync } from "node:fs";
 
 const pkg = JSON.parse(readFileSync(new URL("../../apps/vscode/package.json", import.meta.url), "utf8"));
 const src = readFileSync(new URL("../../apps/vscode/src/extension.ts", import.meta.url), "utf8");
-const titles = Object.fromEntries(pkg.contributes.commands.map((c: { command: string; title: string }) => [c.command, c.title]));
+// (the titles as English shows them: package.json names its words' keys, package.nls.json holds them)
+const nls = JSON.parse(readFileSync(new URL("../../apps/vscode/package.nls.json", import.meta.url), "utf8"));
+const words = (t: string) => (/^%.+%$/.test(t) ? nls[t.slice(1, -1)] : t);
+const titles = Object.fromEntries(pkg.contributes.commands.map((c: { command: string; title: string }) => [c.command, words(c.title)]));
 
 test("every command ID of earlier releases still contributed and registered (keybindings survive)", () => {
   for (const id of ["phitex.preview", "phitex.stop", "phitex.restart", "phitex.switchEngine", "phitex.savePdf", "phitex.showLog", "phitex.menu", "phitex.rebuild", "phitex.caches", "phitex.clearCache"]) {
