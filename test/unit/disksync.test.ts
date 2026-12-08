@@ -8,7 +8,7 @@ import assert from "node:assert/strict";
 import { mkdtempSync, mkdirSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { tmpdir } from "node:os";
-import { CoreFiles, DiskSync, jobPdf, projectFile, type Held } from "../../apps/vscode/src/project.ts";
+import { CoreFiles, DiskSync, jobPdf, projectFile, readProject, WorkspaceFiles, type Held } from "../../apps/vscode/src/project.ts";
 
 
 function setup(held: Record<string, Held> = {}, quiet = 20) {
@@ -166,7 +166,7 @@ test("projectFile: what the open's walk reads", () => {
 
 test("a core's files across its previews: one removed, and those another open no longer has, withdrawn (never given as absent)", () => {
   const said: string[] = [];
-  const f = new CoreFiles({ provide: (n, x) => said.push(`${n} ${new TextDecoder().decode(x.bytes)}`), withdraw: (n) => void said.push(`${n} withdrawn`) });
+  const f = new CoreFiles({ declare: assert.fail, provide: (n, x) => said.push(`${n} ${new TextDecoder().decode(x.bytes)}`), withdraw: (n) => void said.push(`${n} withdrawn`) });
   f.open(["main.tex", "a.tex"], { "fig.png": new TextEncoder().encode("1"), "old.png": new TextEncoder().encode("2") });
   assert.deepEqual(said.splice(0), ["fig.png 1", "old.png 2"]);
   f.give("new.pdf", new TextEncoder().encode("3"));
@@ -190,4 +190,39 @@ test("a clean rebuild's rescan: the files changed and removed with no event hear
   await t.sync.rescan();
   assert.deepEqual(t.log, []);
   t.done();
+});
+
+test("unused workspace assets stay unread at open, after a save, and on a clean rebuild", async (t) => {
+  const folder = mkdtempSync(join(tmpdir(), "phitex-lazy-"));
+  t.after(() => rmSync(folder, { recursive: true }));
+  writeFileSync(join(folder, "main.tex"), "main");
+  writeFileSync(join(folder, "used.png"), "used");
+  writeFileSync(join(folder, "unused.pdf"), "unused");
+  const listing = await readProject(folder, /\.tex$/i);
+  assert.deepEqual(listing.binaries, {});
+  const workspace = new WorkspaceFiles(folder, listing.names, "main.tex", () => undefined, assert.fail);
+  const requests = new Map<string, WorkspaceFiles["read"]>();
+  const given: string[] = [];
+  const files = new CoreFiles({
+    declare: (name, read) => requests.set(name, read),
+    provide: (name) => given.push(name),
+    withdraw: (name) => requests.delete(name),
+  });
+  files.openWorkspace("main.tex", workspace);
+  assert.deepEqual(given, []);
+  assert.deepEqual([...requests.keys()].sort(), ["unused.pdf", "used.png"]);
+  assert.equal(new TextDecoder().decode(requests.get("used.png")!("used.png")), "used");
+  assert.equal(workspace.read("../outside.pdf"), null);
+
+  const sync = new DiskSync({
+    folder, main: "main.tex", given: listing.files, held: () => undefined,
+    workspace: { files: workspace, declare: (rel) => files.declare(rel, workspace) },
+    sink: { give: (rel, b) => files.give(rel, b), setMain: assert.fail, changed: () => {} },
+  });
+  t.after(() => sync.dispose());
+  writeFileSync(join(folder, "unused.pdf"), "replaced");
+  writeFileSync(join(folder, "used.png"), "new image");
+  await sync.rescan();
+  assert.deepEqual(given, ["used.png"]);
+  assert.equal(workspace.digests.has("unused.pdf"), false);
 });

@@ -19,7 +19,7 @@
 //
 //   tools/build/build-vscode.sh && tools/sandbox --net node build/vscode/dist/disk.mjs
 
-import { mkdtempSync, readFileSync, renameSync, rmSync, watch, writeFileSync } from "node:fs";
+import { mkdtempSync, renameSync, rmSync, watch, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { tmpdir } from "node:os";
@@ -28,8 +28,7 @@ import { setPlatform } from "../../../common/src/platform.ts";
 import { startCore, prefetch } from "../src/core.ts";
 import { nodePlatform } from "../src/platform.ts";
 import { lspChannel } from "../../../common/src/wasm/host.ts";
-import { CoreFiles, DiskSync, walk, BINARY, type Held } from "../src/project.ts";
-import { relPath } from "../src/changes.ts";
+import { CoreFiles, DiskSync, readProject, WorkspaceFiles, type Held } from "../src/project.ts";
 import { liveWorkers, workersGone } from "../src/thread.ts";
 
 const root = join(dirname(fileURLToPath(import.meta.url)), "..");
@@ -91,17 +90,8 @@ write("part.tex", "The part as first written.\n");
 write("refs.bib", "@book{knuth, author={Donald Knuth}, title={The {\\TeX}book}, year={1984}, publisher={Addison-Wesley}}\n");
 write("fig.png", colour("red"));
 
-/** The folder as the extension reads it at an open (loadProject, no editor). */
-async function load() {
-  const files: Record<string, string> = {};
-  const binaries: Record<string, Uint8Array> = {};
-  for (const p of await walk(folder)) {
-    const r = relPath(folder, p)!;
-    if (BINARY.test(p)) binaries[r] = new Uint8Array(readFileSync(p));
-    else files[r] = readFileSync(p, "utf8");
-  }
-  return { files, binaries };
-}
+// Unrelated binary files beside the job must never reach the core.
+write("unrelated.pdf", "a PDF the document never opens");
 
 const t0 = performance.now();
 const ms = () => Math.round(performance.now() - t0);
@@ -124,14 +114,17 @@ const settle = (d: Doc, n: number, limit = 60_000) =>
 
 /** Opens the folder as it is on `d` (as the extension opens it: the binaries given, then the document), its first build settled. */
 async function open(d: Doc) {
-  const p = await load();
-  d.given.open(Object.keys(p.files), p.binaries);
-  prefetch(d.core, d.index, p.files, "pdflatex");
+  const listing = await readProject(folder, /\.tex$/i);
+  const files = { [main]: listing.files[main] };
+  const workspace = new WorkspaceFiles(folder, listing.names, main, () => undefined, console.log);
+  d.given.openWorkspace(main, workspace);
+  prefetch(d.core, d.index, files, "pdflatex");
   const n = d.settled;
-  const r = await d.session.request({ op: "open", main, files: p.files, engine: "pdflatex" } as never);
+  const r = await d.session.request({ op: "open", main, files, engine: "pdflatex" } as never);
   if (!r.ok) throw new Error(`open: ${r.error}`);
   if (!(await settle(d, n, 180_000))) throw new Error("the open did not settle");
-  return p;
+  if (!workspace.digests.has("fig.png") || workspace.digests.has("unrelated.pdf")) throw new Error("wrong workspace files read");
+  return { files, workspace };
 }
 
 /**
@@ -187,7 +180,8 @@ const holds: Record<string, Held> = {};
 const sync = new DiskSync({
   folder,
   main,
-  given: { ...first.files, ...first.binaries },
+  given: first.files,
+  workspace: { files: first.workspace, declare: (rel) => live.given.declare(rel, first.workspace) },
   held: (rel) => holds[rel],
   sink: {
     give: (rel, bytes) => live.given.give(rel, bytes),

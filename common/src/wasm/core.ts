@@ -122,6 +122,7 @@ interface Exports {
   ph_request(p: number, n: number): number;
   ph_lsp(p: number, n: number): number;
   ph_provide(name: number, nameLen: number, path: number, pathLen: number, data: number, dataLen: number, found: number): void;
+  ph_declare(name: number, nameLen: number): void;
   ph_withdraw(name: number, nameLen: number): void;
   ph_pack(id: number, idLen: number, data: number, dataLen: number, ok: number): void;
   ph_stored(key: number, keyLen: number, data: number, dataLen: number, found: number): void;
@@ -564,10 +565,28 @@ export class Core {
     }
   }
 
+  private readonly projectReaders = new Map<string, (name: string) => Uint8Array | null>();
+
+  /** Advertise a workspace path. Only its first lookup transfers bytes to Wasm. */
+  declare(name: string, read: (name: string) => Uint8Array | null): void {
+    this.projectReaders.set(name, read);
+    this.givings.set(name, ++this.giving);
+    const n = new TextEncoder().encode(name);
+    const p = this.put(n);
+    this.x.ph_declare(p, n.length);
+    this.x.ph_free(p, n.length);
+  }
+
   private async want(name: string): Promise<void> {
     let f: Awaited<ReturnType<Resolve>> = null;
     try {
-      f = await this.o.resolve(name);
+      const read = this.projectReaders.get(name);
+      if (read) {
+        const bytes = read(name);
+        if (bytes) f = { path: "./" + name, bytes };
+      } else {
+        f = await this.o.resolve(name);
+      }
     } catch (e) {
       this.o.log?.(`resolve ${name}: ${e}\n`);
     }
@@ -731,6 +750,7 @@ export class Core {
    * when told (the viewer's `{op: "changed", files}`) or at a rebuild.
    */
   withdraw(name: string): void {
+    this.projectReaders.delete(name);
     this.givings.delete(name);
     if (this.suspended) return void this.afterStep.push(() => this.take(name));
     this.take(name);

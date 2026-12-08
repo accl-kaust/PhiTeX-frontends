@@ -10,7 +10,7 @@
 // events, a test node's.
 
 import { readdir, readFile, readlink, realpath, stat } from "node:fs/promises";
-import { statSync } from "node:fs";
+import { closeSync, constants, fstatSync, openSync, readFileSync, statSync } from "node:fs";
 import { createHash } from "node:crypto";
 import { dirname, join, resolve } from "node:path";
 import { relPath } from "./changes.ts";
@@ -105,24 +105,35 @@ async function walkInto(dir: string, root: string, out: Walked, above: Set<strin
   }
 }
 
+export interface ProjectListing {
+  names: string[];
+  files: Record<string, string>;
+  binaries: Record<string, Uint8Array>;
+  skipped: Skipped[];
+  links: Map<string, string>;
+}
+
 /**
  * The project's files under `folder` read (those `only` matches, all by
  * default), by path from it: the text files as text, the rest as bytes;
  * what the walk and the reads could not read in `skipped` (a file gone
  * between the two, its permission denied), the rest read all the same.
  */
-export async function readProject(folder: string, only?: RegExp): Promise<{ files: Record<string, string>; binaries: Record<string, Uint8Array>; skipped: Skipped[]; links: Map<string, string> }> {
+export async function readProject(folder: string, only?: RegExp): Promise<ProjectListing> {
   return readWalked(folder, await walkProject(folder), only);
 }
 
 /** The files walk `w` of `folder` found, read as readProject reads them (one gone since the walk: skipped). */
-export async function readWalked(folder: string, w: Walked, only?: RegExp): Promise<{ files: Record<string, string>; binaries: Record<string, Uint8Array>; skipped: Skipped[]; links: Map<string, string> }> {
+export async function readWalked(folder: string, w: Walked, only?: RegExp): Promise<ProjectListing> {
   const files: Record<string, string> = {};
   const binaries: Record<string, Uint8Array> = {};
   const skipped = [...w.skipped];
+  const names: string[] = [];
   for (const p of w.paths) {
     const r = relPath(folder, p);
-    if (!r || (only && !only.test(r))) continue;
+    if (!r) continue;
+    names.push(r);
+    if (only && !only.test(r)) continue;
     try {
       if (BINARY.test(p)) binaries[r] = new Uint8Array(await readFile(p));
       else files[r] = await readFile(p, "utf8");
@@ -130,7 +141,7 @@ export async function readWalked(folder: string, w: Walked, only?: RegExp): Prom
       skipped.push(skippedFor(r, e));
     }
   }
-  return { files, binaries, skipped, links: w.links };
+  return { names, files, binaries, skipped, links: w.links };
 }
 
 /**
@@ -178,6 +189,7 @@ export type Held = "synced" | "unsaved" | undefined;
 /** What CoreFiles tells a core (common/src/wasm/core.ts's Core). */
 export interface FileCore {
   provide(name: string, f: { path: string; bytes: Uint8Array }): unknown;
+  declare(name: string, read: WorkspaceFiles["read"]): void;
   withdraw(name: string): void;
 }
 
@@ -204,6 +216,18 @@ export class CoreFiles {
     this.names = now;
   }
 
+  /** Replace the previous workspace, including files with the same names. */
+  openWorkspace(main: string, workspace: WorkspaceFiles): void {
+    this.open([], {});
+    this.names.add(main);
+    for (const name of workspace.names) this.declare(name, workspace);
+  }
+
+  declare(name: string, workspace: WorkspaceFiles): void {
+    this.core.declare(name, workspace.read);
+    this.names.add(name);
+  }
+
   /** File `rel`'s bytes now (null: gone, withdrawn). */
   give(rel: string, bytes: Uint8Array | null): void {
     if (bytes) {
@@ -214,6 +238,54 @@ export class CoreFiles {
       this.names.delete(rel);
     }
   }
+}
+
+/** Only paths discovered in the workspace can be requested by the core. */
+export class WorkspaceFiles {
+  readonly names: Set<string>;
+  readonly digests = new Map<string, string>();
+  private folder: string;
+  private buffer: (rel: string) => string | undefined;
+  private log: (s: string) => void;
+
+  constructor(folder: string, names: string[], main: string, buffer: (rel: string) => string | undefined, log: (s: string) => void) {
+    this.folder = folder;
+    this.names = new Set(names);
+    this.names.delete(main);
+    this.names.delete(jobPdf(main));
+    this.buffer = buffer;
+    this.log = log;
+  }
+
+  read = (rel: string): Uint8Array | null => {
+    const bytes = this.contents(rel);
+    if (bytes) this.digests.set(rel, digest(bytes));
+    return bytes;
+  };
+
+  // A compare has its own core. Its reads must not acknowledge a disk
+  // change before the preview has seen it.
+  contents = (rel: string): Uint8Array | null => {
+    if (!this.names.has(rel)) return null;
+    let fd: number | undefined;
+    try {
+      const text = TEXT.test(rel) ? this.buffer(rel) : undefined;
+      let bytes: Uint8Array;
+      if (text !== undefined) bytes = new TextEncoder().encode(text);
+      else {
+        // A file can have become a FIFO since the directory listing.
+        fd = openSync(join(this.folder, rel), constants.O_RDONLY | constants.O_NONBLOCK);
+        if (!fstatSync(fd).isFile()) return null;
+        bytes = readFileSync(fd);
+      }
+      return bytes;
+    } catch (e) {
+      this.log(`disk: ${rel}: ${skippedFor(rel, e).why}`);
+      return null;
+    } finally {
+      if (fd !== undefined) closeSync(fd);
+    }
+  };
 }
 
 /** What the core is told of the disk. */
@@ -231,6 +303,7 @@ export interface DiskSyncOptions {
   main: string;
   /** The files the core was given at the open, by path from the folder (their bytes, the main's text among them). */
   given: Record<string, Uint8Array | string>;
+  workspace?: { files: WorkspaceFiles; declare(rel: string): void };
   held(rel: string): Held;
   sink: DiskSink;
   /** The folder's links (walkProject's): a change where one leads is the link's file's. */
@@ -269,6 +342,7 @@ export class DiskSync {
 
   constructor(o: DiskSyncOptions) {
     this.o = o;
+    if (o.workspace) this.known = o.workspace.files.digests;
     this.links = new Map(o.links ?? []);
     for (const [rel, b] of Object.entries(o.given)) this.known.set(rel, digest(b));
   }
@@ -317,6 +391,7 @@ export class DiskSync {
     for (const [k, v] of w.links) this.links.set(k, v);
     for (const p of w.paths) this.touched(p);
     for (const s of w.skipped) this.touched(join(this.o.folder, s.path));
+    for (const rel of this.o.workspace?.files.names ?? []) this.touched(join(this.o.folder, rel));
     for (const rel of this.known.keys()) this.touched(join(this.o.folder, rel));
     return this.flush();
   }
@@ -331,6 +406,8 @@ export class DiskSync {
     const { folder, main, held, sink } = this.o;
     // (each path as it is now: a file, a folder's files, or gone with what was under it)
     const now = new Set<string>();
+    const removed = new Set<string>();
+    const workspace = this.o.workspace;
     // (what can't be read: given as gone, said with why)
     const why = new Map<string, string>();
     for (const rel of paths) {
@@ -358,7 +435,12 @@ export class DiskSync {
       } else if (s?.isFile()) now.add(rel);
       else if (s) (why.set(rel, "not a file (a FIFO, a socket or a device)"), now.add(rel));
       // (gone, a link now leading nowhere among them: what was under it too)
-      else for (const k of this.known.keys()) if (k === rel || k.startsWith(rel + "/")) now.add(k);
+      else for (const k of new Set([...this.known.keys(), ...(workspace?.files.names ?? [])])) {
+        if (k === rel || k.startsWith(rel + "/")) {
+          now.add(k);
+          removed.add(k);
+        }
+      }
     }
     const build: string[] = [];
     const said: string[] = [];
@@ -367,6 +449,23 @@ export class DiskSync {
       if (!rel || !projectFile(rel) || rel === jobPdf(main)) continue;
       const h = held(rel);
       if (h === "unsaved") continue;
+      if (workspace && rel !== main) {
+        if (removed.has(rel) || why.has(rel)) {
+          if (workspace.files.names.delete(rel)) {
+            this.known.delete(rel);
+            sink.give(rel, null);
+            if (!h) build.push(rel);
+          }
+          continue;
+        }
+        if (!workspace.files.names.has(rel)) {
+          workspace.files.names.add(rel);
+          workspace.declare(rel);
+          if (!h) build.push(rel);
+          continue;
+        }
+        if (!this.known.has(rel)) continue;
+      }
       const bytes = why.has(rel)
         ? null
         : await readFile(join(folder, rel)).then(
@@ -383,7 +482,10 @@ export class DiskSync {
       if (bytes) this.named.delete(rel);
       if (bytes ? was === digest(bytes) : was === undefined) continue;
       if (bytes) this.known.set(rel, digest(bytes));
-      else this.known.delete(rel);
+      else {
+        this.known.delete(rel);
+        workspace?.files.names.delete(rel);
+      }
       if (this.disposed) return;
       said.push(`${rel}${bytes ? "" : why.has(rel) ? ` (skipped, can't be read: ${why.get(rel)})` : " (removed)"}${h ? " (the editor's buffer builds)" : ""}`);
       if (rel === main) {

@@ -14,6 +14,7 @@
 import * as vscode from "vscode";
 import { readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
+import { BINARY, type WorkspaceFiles } from "./project.ts";
 import { startCore } from "./core.ts";
 import { loadDiff, type DiffReq, type DiffReply } from "../../../common/src/viewer/diff.ts";
 import type { GraphStore } from "../../../common/src/wasm/graphs.ts";
@@ -42,8 +43,8 @@ export interface CompareProject {
   main: string;
   /** The project's text files, by path from the folder. */
   files: string[];
-  /** Its binary files (figures), given to the second core as to the first. */
-  binaries: Record<string, Uint8Array>;
+  /** Workspace figures and fonts available to the compare on demand. */
+  workspace: WorkspaceFiles;
   /** Where the editor's core keeps the document's persisted graph (the builtin engine's), read by the second core, never written. */
   graphs?: GraphStore;
   log: (s: string) => void;
@@ -80,7 +81,7 @@ export function compareHost(view: vscode.WebviewPanel, p: CompareProject): vscod
       // file's name); the editor's graph read, none saved: the diff's is not the document's)
       const graphs: GraphStore | undefined = p.graphs && { on: () => p.graphs!.on(), get: (d) => p.graphs!.get(d), put: async () => {}, drop: async () => {} };
       second ??= await startCore(p.root, () => `${p.folder}~diff`, p.log, undefined, undefined, undefined, graphs);
-      for (const [file, bytes] of Object.entries(p.binaries)) second.core.provide(file, { path: "./" + file, bytes });
+      for (const file of p.workspace.names) if (BINARY.test(file)) second.core.declare(file, p.workspace.contents);
       const s = second.session;
       stopEvents?.();
       stopEvents = s.onEvent((e) => post({ t: "event", e, ch: 2 }));
