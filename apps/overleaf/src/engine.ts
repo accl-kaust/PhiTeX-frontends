@@ -14,7 +14,7 @@ import { platform } from "./common/platform.ts";
 import { refresh } from "./common/release.ts";
 import { type DiffReply, type DiffReq, loadDiff } from "./common/viewer/diff.ts";
 import { keepFile, keptFile } from "./filestore.ts";
-
+import { tr } from "./common/viewer/i18n/index.ts";
 /** diff.wasm, loaded at the first compare. */
 let diffRun: Promise<(r: DiffReq) => DiffReply> | undefined;
 
@@ -82,9 +82,9 @@ export async function serve(port: MessagePort, test?: string): Promise<void> {
       waiting.clear();
       port.postMessage({ event: "trapped", error: dead });
     };
-    w.onerror = (err) => fail(err.message || "the engine's script failed to load or crashed while starting");
+    w.onerror = (err) => fail(err.message || tr("engine.engine_s_script_failed"));
     // (a reply that couldn't be read here: its request would wait for ever)
-    w.onmessageerror = () => fail("a reply from the engine couldn't be read");
+    w.onmessageerror = () => fail(tr("engine.reply_from_engine_couldn"));
     if (hello) w.postMessage(hello);
     for (const f of figures.values()) w.postMessage(f);
     return w;

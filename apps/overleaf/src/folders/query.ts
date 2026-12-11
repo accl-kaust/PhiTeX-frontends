@@ -17,7 +17,7 @@
 // their values: the owners, tags, statuses and folders there are).
 
 import { fuzzy, type Match } from "./fuzzy.ts";
-
+import { tr } from "../common/viewer/i18n/index.ts";
 export type Key = "owner" | "tag" | "status" | "in" | "after" | "before" | "is";
 export type Filter = { key: Key; values: string[]; not: boolean };
 export type Query = { words: string; filters: Filter[] };
@@ -185,13 +185,13 @@ export type Vocabulary = { owners: string[]; tags: string[]; statuses: string[];
 export type Suggestion = { label: string; detail?: string; insert: string };
 
 const HELP: Suggestion[] = [
-  { label: "owner:", detail: "owner (@name, @me)", insert: "owner:" },
-  { label: "tag:", detail: "an Overleaf tag (#name)", insert: "tag:" },
-  { label: "status:", detail: "project status", insert: "status:" },
-  { label: "in:", detail: "in a folder", insert: "in:" },
-  { label: "after:", detail: "modified since (7d, 2026-09, today)", insert: "after:" },
-  { label: "before:", detail: "modified before", insert: "before:" },
-  { label: "is:", detail: "yours or shared", insert: "is:" },
+  { label: "owner:", detail: tr("olfolders.owner_name_me"), insert: "owner:" },
+  { label: "tag:", detail: tr("olfolders.overleaf_tag_name"), insert: "tag:" },
+  { label: "status:", detail: tr("olfolders.project_status"), insert: "status:" },
+  { label: "in:", detail: tr("olfolders.folder"), insert: "in:" },
+  { label: "after:", detail: tr("olfolders.modified_since_7d_2026"), insert: "after:" },
+  { label: "before:", detail: tr("olfolders.modified_before"), insert: "before:" },
+  { label: "is:", detail: tr("olfolders.yours_or_shared"), insert: "is:" },
 ];
 
 const quote = (v: string) => (/[\s,"]/.test(v) ? `"${v.replace(/"/g, "")}"` : v);
@@ -232,7 +232,7 @@ export function suggest(q: string, caret: number, vocab: Vocabulary): { start: n
     return { start, end, items: k.length >= 2 ? HELP.filter((h) => h.label.startsWith(k)).map((h) => ({ ...h, insert: not + h.insert })) : [] };
   }
   const items =
-    key === "owner" ? pick(vocab.owners.filter((o) => o !== "You"), value, prefix, [{ label: "me", detail: "your own projects", insert: `${not}${prefix}me` }])
+    key === "owner" ? pick(vocab.owners.filter((o) => o !== "You"), value, prefix, [{ label: "me", detail: tr("olfolders.your_own_projects"), insert: `${not}${prefix}me` }])
     : key === "tag" ? pick(vocab.tags, value, prefix)
     : key === "status" ? pick(vocab.statuses, value, prefix)
     : key === "in" ? pick(vocab.folders, value, prefix)
@@ -240,10 +240,10 @@ export function suggest(q: string, caret: number, vocab: Vocabulary): { start: n
     : pick([], value, prefix, [
         { label: "today", insert: `${not}${prefix}today` },
         { label: "yesterday", insert: `${not}${prefix}yesterday` },
-        { label: "7d", detail: "a week ago", insert: `${not}${prefix}7d` },
-        { label: "1m", detail: "a month ago", insert: `${not}${prefix}1m` },
-        { label: "1y", detail: "a year ago", insert: `${not}${prefix}1y` },
-        { label: String(new Date().getFullYear()), detail: "this year", insert: `${not}${prefix}${new Date().getFullYear()}` },
+        { label: "7d", detail: tr("olfolders.week_ago"), insert: `${not}${prefix}7d` },
+        { label: "1m", detail: tr("olfolders.month_ago"), insert: `${not}${prefix}1m` },
+        { label: "1y", detail: tr("olfolders.year_ago"), insert: `${not}${prefix}1y` },
+        { label: String(new Date().getFullYear()), detail: tr("olfolders.this_year"), insert: `${not}${prefix}${new Date().getFullYear()}` },
       ]);
   // (what is typed already is no suggestion)
   return { start, end, items: items.filter((i) => i.insert !== text) };

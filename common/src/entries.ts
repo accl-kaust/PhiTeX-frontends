@@ -13,6 +13,8 @@
 // reported as one, the entry left out all the same.
 
 /** An entry left out: its path from the project's root ("/"-separated) and why. */
+
+import { tr } from "./viewer/i18n/index.ts";
 export interface Skipped {
   path: string;
   why: string;
@@ -39,18 +41,18 @@ export function skippedFor(path: string, e: unknown): Skipped {
 }
 
 const WORDS: Record<string, string> = {
-  ENOENT: "gone, or a link that leads nowhere",
-  ELOOP: "a loop of links",
-  EACCES: "permission denied",
-  EPERM: "not permitted",
-  ENAMETOOLONG: "name too long",
-  ENOTDIR: "a folder in its path is not one",
+  ENOENT: tr("entries.gone_or_link_that"),
+  ELOOP: tr("entries.loop_links"),
+  EACCES: tr("entries.permission_denied"),
+  EPERM: tr("entries.not_permitted"),
+  ENAMETOOLONG: tr("entries.name_too_long"),
+  ENOTDIR: tr("entries.folder_its_path_not"),
 };
 
 /** The one line that names what was left out (none: nothing was). */
 export function skippedLine(skipped: readonly Skipped[], max = 10): string | null {
   if (!skipped.length) return null;
   const named = skipped.slice(0, max).map((s) => `${s.path} (${s.why})`);
-  const more = skipped.length > max ? ` and ${skipped.length - max} more` : "";
-  return `skipped, can't be read: ${named.join(", ")}${more}`;
+  const list = named.join(tr("entries.list_sep"));
+  return skipped.length > max ? tr("entries.skipped_more", { list, n: skipped.length - max }) : tr("entries.skipped", { list });
 }

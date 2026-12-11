@@ -8,6 +8,7 @@
 // script alike (both import this).
 
 import { h } from "./dom.ts";
+import { localize } from "./common/viewer/i18n/index.ts";
 
 export type CalloutOptions = {
   /** Its element's id: one of each at a time. */
@@ -47,7 +48,7 @@ export function callout(o: CalloutOptions): Callout {
   if (o.actions?.length) body.append(h("div", { class: "phitex-callout-actions" }, ...o.actions));
   const el = h("div", { id: o.id, class: `popover bs-popover-bottom show phitex-callout${o.shiny ? " shiny" : ""}${o.inside ? " inside" : ""}`, role: "dialog", "aria-label": o.label },
     h("div", { class: "phitex-callout-clip" }, h("div", { class: "popover-header" }, ...o.header), body));
-  document.body.append(el);
+  document.body.append(localize(el));
   const pulse = o.pulse === undefined ? (o.shiny ? o.anchor : null) : o.pulse;
   pulse?.classList.add("phitex-pulse");
   const place = () => {
@@ -89,6 +90,8 @@ export function calloutStyle() {
   if (document.getElementById("phitex-callout-style")) return;
   const s = h("style", { id: "phitex-callout-style" });
   s.textContent = `
+  /* (right to left, i18n: code and keys keep their direction) */
+  .phitex-callout code, .phitex-callout kbd, .phitex-toast code { unicode-bidi: isolate; }
   .phitex-callout { position: fixed; z-index: 1060; width: 320px; max-width: calc(100vw - 16px); overflow: visible; color: #f4f5f6; background: #1b222c;
     border: 1.5px solid #5b8fd6; border-radius: 12px; box-shadow: 0 0 0 4px rgb(91 143 214 / 18%), 0 18px 48px rgb(0 0 0 / 45%);
     animation: phitex-callout-in .35s cubic-bezier(.2,1.3,.4,1); font-size: 14px; }

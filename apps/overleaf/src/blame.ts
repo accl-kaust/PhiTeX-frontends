@@ -15,7 +15,7 @@ import type { ChangeItem, ChangesHost, Pair } from "./common/viewer/changes.ts";
 import type { Commit } from "./common/viewer/commits.ts";
 import type { Glyph } from "./common/viewer/sync.ts";
 import { FIRST, type OlLabel, type OlUpdate, type ProjectHistory, type Replay, userName } from "./olhistory.ts";
-
+import { tr } from "./common/viewer/i18n/index.ts";
 const BINARY = /\.(png|jpe?g|pdf|eps|ps|gif|bmp|tiff?|webp)$/i;
 
 /** MD5 (RFC 1321) of a string's UTF-8 bytes, in hex (an id is ASCII: Overleaf's generateMD5Hash's). */
@@ -154,12 +154,12 @@ export function whatChanged(u: Pick<OlUpdate, "pathnames" | "project_ops">): str
   }
   const edited = [...new Set(u.pathnames ?? [])].filter((p) => !added.includes(p));
   const parts = [
-    added.length ? `added ${fileList(added)}` : "",
-    renamed.length ? `renamed ${fileList(renamed)}` : "",
-    deleted.length ? `deleted ${fileList(deleted)}` : "",
-    edited.length ? `edited ${fileList(edited)}` : "",
+    added.length ? tr("olblame.added", { files: fileList(added) }) : "",
+    renamed.length ? tr("olblame.renamed", { files: fileList(renamed) }) : "",
+    deleted.length ? tr("olblame.deleted", { files: fileList(deleted) }) : "",
+    edited.length ? tr("olblame.edited", { files: fileList(edited) }) : "",
   ].filter(Boolean);
-  return parts.length ? parts.join(", ") : "edited the project";
+  return parts.length ? parts.join(", ") : tr("olblame.edited_project");
 }
 
 /** A blame commit with the Overleaf user whose changes it names. */
@@ -173,13 +173,13 @@ export function overleafHistory(o: OverleafChangesHost): { blame: BlameHost; cha
     const p = u.pathnames ?? [];
     const ops = (u.project_ops ?? []).map((x) => x.add?.pathname ?? x.rename?.newPathname ?? x.remove?.pathname).filter((x): x is string => !!x);
     const all = [...new Set([...p, ...ops])];
-    return all.length ? `${all.slice(0, 3).join(", ")}${all.length > 3 ? ` +${all.length - 3}` : ""}` : "the project";
+    return all.length ? `${all.slice(0, 3).join(", ")}${all.length > 3 ? ` +${all.length - 3}` : ""}` : tr("olblame.project");
   };
   const people = (u: OlUpdate) => (u.meta.users ?? []).map((w) => userName(w)).filter((n, i, a) => a.indexOf(n) === i);
   /** A session as the history's row: "Lina edited main.tex, refs.bib", its labels as tags. */
   const row = (u: OlUpdate, labels: { comment: string; version: number }[]): Commit => {
     const who = people(u);
-    const names = who.length ? who.join(", ") : "Someone";
+    const names = who.length ? who.join(", ") : tr("olblame.someone");
     const tags = [...(u.labels ?? []).map((l) => l.comment), ...labels.filter((l) => l.version === u.toV && !(u.labels ?? []).some((x) => x.comment === l.comment)).map((l) => l.comment)];
     const visit = o.lastVisit();
     const oldest = h.allUpdates && h.updates.at(-1) === u;
@@ -192,12 +192,12 @@ export function overleafHistory(o: OverleafChangesHost): { blame: BlameHost; cha
       time: u.meta.end_ts / 1000,
       subject: `${names} ${whatChanged(u)}`,
       refs: tags.map((name) => ({ name, kind: "tag" as const })),
-      ...(visit !== null && u.fromV < visit && visit <= u.toV ? { mark: "your last visit" } : {}),
+      ...(visit !== null && u.fromV < visit && visit <= u.toV ? { mark: tr("olblame.your_last_visit") } : {}),
     };
   };
   /** Blame's commit of change `i`: its session and its author (one session may hold several people's changes). */
   const commitOf = (u: OlUpdate | null, author: string | null, i: number): OlCommit => {
-    if (!u || i === FIRST) return { id: "v0", short: "v0", author: "The first version", email: "", time: (h.updates.at(-1)?.meta.start_ts ?? Date.now()) / 1000, subject: "The project's first version" };
+    if (!u || i === FIRST) return { id: "v0", short: "v0", author: tr("olblame.first_version"), email: "", time: (h.updates.at(-1)?.meta.start_ts ?? Date.now()) / 1000, subject: tr("olblame.project_s_first_version") };
     const users = u.meta.users ?? [];
     const w = users.find((x) => x?.id === author) ?? h.users.get(author ?? "") ?? users[0] ?? null;
     const many = users.length > 1;
@@ -207,7 +207,7 @@ export function overleafHistory(o: OverleafChangesHost): { blame: BlameHost; cha
       author: userName(w),
       email: w?.email ?? "",
       time: u.meta.end_ts / 1000,
-      subject: u.labels?.[0]?.comment ?? `Edited ${files(u)}`,
+      subject: u.labels?.[0]?.comment ?? tr("olblame.edited_2", { files: files(u) }),
       parent: `v${u.fromV}`,
       rev: `v${u.toV}`,
       ...(w?.id ? { user: w.id } : {}),
@@ -255,11 +255,11 @@ export function overleafHistory(o: OverleafChangesHost): { blame: BlameHost; cha
       try {
         r = await h.replay(true);
       } catch (e) {
-        return `Couldn't read the project's history: ${(e as Error).message}`;
+        return tr("olblame.couldn_t_read_project", { error: (e as Error).message });
       } finally {
         off?.();
       }
-      if (!r.version) return "No history yet. The project's edits will show up here once Overleaf has saved them.";
+      if (!r.version) return tr("olblame.no_history_yet_project");
       const moved = opts?.moved !== "mover";
       const skip = new Set(opts?.skip ?? []);
       const commits: BlameCommit[] = [];
@@ -308,7 +308,7 @@ export function overleafHistory(o: OverleafChangesHost): { blame: BlameHost; cha
   const sessionOf = (v: number) => h.updates.find((u) => u.fromV < v && v <= u.toV);
   const changes: Omit<ChangesHost, "diff"> = {
     words: { commit: "version", hashes: false },
-    tree: { title: "Your edits now", detail: "The text in the editor, including edits Overleaf hasn't saved to its history yet" },
+    tree: { title: tr("olblame.your_edits_now"), detail: tr("olblame.text_editor_including_edits") },
     lastVisit: () => {
       const v = o.lastVisit();
       const u = v === null ? undefined : sessionOf(v);
@@ -332,7 +332,7 @@ export function overleafHistory(o: OverleafChangesHost): { blame: BlameHost; cha
         // (a page of Overleaf's at a time: the graph shows each as it lands)
         if (h.updates.length < skip + limit && !h.allUpdates) await h.moreUpdates();
       } catch (e) {
-        if (!h.updates.length) return `Couldn't read the project's history: ${(e as Error).message}`;
+        if (!h.updates.length) return tr("olblame.couldn_t_read_project", { error: (e as Error).message });
       }
       const labels = await h.labels().catch(() => []);
       return h.updates.slice(skip, skip + limit).map((u) => row(u, labels));

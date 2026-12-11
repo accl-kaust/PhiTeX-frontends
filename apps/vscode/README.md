@@ -102,6 +102,7 @@ change one in either place and the other follows.
 | `phitex.darkPdf` | `off` | Dark pages: `off`, `on`, or `theme` (when VS Code's theme is dark). |
 | `phitex.opening` | `random` | The loading animations: `random`, `all`, `off`, or those picked, comma separated. |
 | `phitex.underline` | `true` | A wavy line on the pages under what each error and warning is about. |
+| `phitex.language` | `auto` | The language of the preview, its messages and the status bar: `auto` follows VS Code's display language (English for a language PhiTeX has no translation for), or one of `en`, `ar`, `zh-CN`, `hi`, `es`. The command titles and settings follow VS Code's display language. |
 | `phitex.trace` | `false` | Write what the preview does to the PhiTeX output, for a bug report. |
 
 ## Privacy

@@ -1,0 +1,11 @@
+{
+  "name": {
+    "message": "PhiTeX Instant لـ Overleaf (غير رسمي)"
+  },
+  "description": {
+    "message": "غير رسمي وتجريبي: معاينة PhiTeX فورية بجانب PDF في Overleaf، ومجلدات للمشاريع. لا صلة له بـ Overleaf."
+  },
+  "action_title": {
+    "message": "PhiTeX Instant (غير رسمي): الإعدادات"
+  }
+}

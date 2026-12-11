@@ -17,7 +17,7 @@ import { call, csrf, fetchProjects, listProjects } from "./overleaf.ts";
 import { README_TEX } from "./readme.ts";
 import { readLocal, writeLocal } from "../common/format.ts";
 import type { Backend } from "./sync.ts";
-
+import { tr } from "../common/viewer/i18n/index.ts";
 export const PROJECT_NAME = ".phitex-data";
 const FILE = "folders.json";
 /** The storage's ids remembered in this browser, per project name (format 1: {project, file, folder}). */
@@ -67,7 +67,7 @@ export function projectBackend(name = PROJECT_NAME): Backend & { find(): Promise
       own.add(init);
       const r = await fetch("/project/new/upload", init);
       const out = await r.json().catch(() => ({}));
-      if (!r.ok || !out.project_id) throw new Error(`Couldn't make the project "${name}" (${out.error ?? r.status})`);
+      if (!r.ok || !out.project_id) throw new Error(tr("olfolders.couldn_t_make_project", { name, status: out.error ?? r.status }));
       // (made "NAME (1)" if a project, a trashed one too, has the name: named NAME again; a
       // rename, unlike a new project, may share a name)
       await call("POST", `/project/${out.project_id}/rename`, { newProjectName: name });
@@ -121,7 +121,7 @@ export function projectBackend(name = PROJECT_NAME): Backend & { find(): Promise
       if (!r.ok || !out.success) {
         // (its folder gone, deleted in the editor: made again by the next try)
         if (out.error === "folder_not_found") remember({ folder: undefined });
-        throw new Error(`Couldn't save the folders to "${name}" (${out.error ?? r.status})`);
+        throw new Error(tr("olfolders.couldn_t_save_folders", { name, status: out.error ?? r.status }));
       }
       remember({ file: out.entity_id });
     },
@@ -131,13 +131,13 @@ export function projectBackend(name = PROJECT_NAME): Backend & { find(): Promise
 /** A file of a project, read from its zip download; null if not in it. */
 async function fromZip(project: string, path: string): Promise<string | null> {
   const r = await fetch(`/Project/${project}/download/zip`, { cache: "no-store" });
-  if (!r.ok) throw new Error(`Couldn't read the folders (${r.status} on the project's zip)`);
+  if (!r.ok) throw new Error(tr("olfolders.couldn_t_read_folders", { status: r.status }));
   const zip = new Uint8Array(await r.arrayBuffer());
   const v = new DataView(zip.buffer);
   // (the central directory, from its end record: the last 22+ bytes)
   let end = zip.length - 22;
   while (end >= 0 && v.getUint32(end, true) !== 0x06054b50) end--;
-  if (end < 0) throw new Error("Couldn't read the folders (not a zip)");
+  if (end < 0) throw new Error(tr("olfolders.couldn_t_read_folders_2"));
   for (let i = 0, p = v.getUint32(end + 16, true); i < v.getUint16(end + 10, true); i++) {
     const nameLen = v.getUint16(p + 28, true);
     const name = new TextDecoder().decode(zip.subarray(p + 46, p + 46 + nameLen));

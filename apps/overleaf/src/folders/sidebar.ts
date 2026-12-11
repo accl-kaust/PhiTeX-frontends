@@ -7,7 +7,7 @@ import { h, icon, menu } from "../dom.ts";
 import type { View } from "./ui.ts";
 import { readLocal, writeLocal } from "../common/format.ts";
 import { PROJECT_NAME } from "./project.ts";
-
+import { tr } from "../common/viewer/i18n/index.ts";
 /** The folders collapsed here (format 1: their ids). */
 const COLLAPSED = "phitex:folders:collapsed";
 
@@ -16,16 +16,16 @@ export function renderSidebar(v: View) {
   if (!native) return;
   const ul = document.querySelector<HTMLElement>(".olf-folders") ?? h("ul", { class: "list-unstyled project-list-filters olf-folders" });
   if (native.nextElementSibling !== ul) native.after(ul);
-  const header = h("li", { class: "dropdown-header olf-folders-head", "data-drop": "" }, "Folders");
+  const header = h("li", { class: "dropdown-header olf-folders-head", "data-drop": "" }, tr("olfolders.folders"));
   if (v.storage) {
     // (where they're kept: open it (its History), or delete it)
-    const more = h("button", { type: "button", class: "olf-folders-more", "aria-label": "Folders menu", title: `Kept in ${PROJECT_NAME}` }, icon("more_horiz"));
+    const more = h("button", { type: "button", class: "olf-folders-more", "aria-label": tr("olfolders.folders_menu"), title: tr("olfolders.kept", { project: PROJECT_NAME }) }, icon("more_horiz"));
     more.onclick = (e) => {
       e.stopPropagation();
       menu(more, [
-        [`Open ${PROJECT_NAME}`, () => window.open(`/project/${v.storage}`, "_blank")],
+        [tr("olfolders.open", { project: PROJECT_NAME }), () => window.open(`/project/${v.storage}`, "_blank")],
         "-",
-        [`Delete ${PROJECT_NAME}…`, () => v.deleteStorage()],
+        [tr("olfolders.delete", { project: PROJECT_NAME }), () => v.deleteStorage()],
       ]);
     };
     header.append(more);
@@ -42,7 +42,7 @@ export function renderSidebar(v: View) {
     }
   };
   walk(tree(v.state, new Set(v.projects.keys())), 0);
-  const newFolder = h("button", { type: "button", class: "tag-name" }, icon("create_new_folder", "olf-icon"), h("span", { class: "name" }, "New folder"));
+  const newFolder = h("button", { type: "button", class: "tag-name" }, icon("create_new_folder", "olf-icon"), h("span", { class: "name" }, tr("olfolders.new_folder")));
   newFolder.onclick = () => v.create(v.browsing ? v.current : null);
   ul.replaceChildren(header, ...rows, h("li", { class: "tag" }, newFolder));
 }
@@ -61,14 +61,14 @@ function folderRow(v: View, f: Folder, depth: number, collapsed: Set<string>): H
     twisty, icon(f.children.length && open ? "folder_open" : "folder", "olf-icon"),
     h("span", { class: "name" }, f.name, " ", h("span", { class: "subdued" }, `(${f.projects.length})`)));
   name.onclick = () => v.open(f.id);
-  const more = h("button", { type: "button", class: "dropdown-toggle btn btn-primary", "aria-label": `Open ${f.name} folder menu` }, icon("more_vert"));
+  const more = h("button", { type: "button", class: "dropdown-toggle btn btn-primary", "aria-label": tr("olfolders.open_folder_menu", { name: f.name }) }, icon("more_vert"));
   more.onclick = (e) => {
     e.stopPropagation();
     menu(more, [
-      ["New folder inside", () => v.create(f.id)],
-      ["Rename", () => v.rename(f.id)],
-      ["Move to top level", v.state.folders[f.id].parent ? () => void v.change({ op: "move", id: f.id, parent: null }) : null],
-      ["Delete", () => v.remove(f.id)],
+      [tr("olfolders.new_folder_inside"), () => v.create(f.id)],
+      [tr("olfolders.rename"), () => v.rename(f.id)],
+      [tr("olfolders.move_top_level"), v.state.folders[f.id].parent ? () => void v.change({ op: "move", id: f.id, parent: null }) : null],
+      [tr("olfolders.delete_2"), () => v.remove(f.id)],
     ]);
   };
   const li = h("li", { class: `tag olf-folder${v.browsing && v.current === f.id ? " active" : ""}`, "data-folder": f.id, "data-drop": f.id },

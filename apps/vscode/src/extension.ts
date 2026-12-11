@@ -8,6 +8,7 @@
 // changes go to the core as they are typed, the cursor's place too (its
 // words marked on the page); a double-click on a page opens its source.
 
+import { chooseLang } from "./lang.ts";
 import * as vscode from "vscode";
 import { existsSync, readFileSync } from "node:fs";
 import { AbstractMessageReader, AbstractMessageWriter, CloseAction, ErrorAction, ExecuteCommandRequest, LanguageClient, RevealOutputChannelOn, State, type DataCallback, type LanguageClientOptions, type Message, type ShowDocumentParams, type ShowDocumentResult } from "vscode-languageclient/node";
@@ -33,7 +34,7 @@ import { INSTALL_URL, nativeProblem, probeNative, type Native } from "./native.t
 import { latexmkFiles } from "../../../common/src/viewer/latexmkrc.ts";
 import { BINARY, caseInsensitive, CoreFiles, DiskSync, jobPdf, readProject, TEXT, type Held } from "./project.ts";
 import { skippedLine, type Skipped } from "../../../common/src/entries.ts";
-
+import { tr } from "../../../common/src/viewer/i18n/index.ts";
 /**
  * The project in `folder`: its text files (the open documents' text over
  * what is on disk) and its binary ones, read as project.ts's readProject
@@ -52,7 +53,7 @@ async function loadProject(folder: string, log?: vscode.OutputChannel, only?: Re
   const line = skippedLine(p.skipped);
   if (line) log?.appendLine(line);
   const failed = p.skipped.filter((k) => k.failure);
-  if (failed.length) void vscode.window.showWarningMessage(`PhiTeX couldn't read ${failed.map((k) => `${k.path} (${k.why})`).join(", ")}.`);
+  if (failed.length) void vscode.window.showWarningMessage(tr("vscode.couldn_t_read_files", { files: failed.map((k) => `${k.path} (${k.why})`).join(", ") }));
   return p;
 }
 
@@ -60,13 +61,13 @@ async function loadProject(folder: string, log?: vscode.OutputChannel, only?: Re
 function mainUnreadable(main: string | null | undefined, project: { files: Record<string, string>; skipped: Skipped[] }): string | undefined {
   if (!main || main in project.files) return undefined;
   const k = project.skipped.find((s) => s.path === main);
-  return k && `PhiTeX can't read the main file ${main} (${k.why}).`;
+  return k && tr("vscode.phitex_can_t_read", { main, why: k.why });
 }
 
 /** The PDF `transport` gives, saved where the user says. */
 async function savePdf(transport: CoreTransport, folder: string, main: string): Promise<void> {
   const r = await transport.request({ op: "pdf" });
-  if (!r.pdf?.length) return void vscode.window.showWarningMessage("PhiTeX: No PDF yet. Check the problems in the preview.");
+  if (!r.pdf?.length) return void vscode.window.showWarningMessage(tr("vscode.phitex_no_pdf_yet"));
   // (named after the PDF's title, else the main file, as pdflatex names it; beside the main file)
   const t = await transport.request({ op: "title" } as never).catch(() => null);
   const name = `${fileStem(t?.ok && typeof t.json?.title === "string" ? t.json.title : null, jobOf(main))}.pdf`;
@@ -102,19 +103,19 @@ const setServer = (c: LanguageClient | undefined) => {
 };
 /** The server's command `command` with `arg`; its answer, or undefined (an error said). */
 async function exec<T>(command: string, arg?: unknown): Promise<T | undefined> {
-  if (!server) return void vscode.window.showWarningMessage("PhiTeX: Open the preview first.");
+  if (!server) return void vscode.window.showWarningMessage(tr("vscode.phitex_open_preview_first"));
   try {
     return (await server.sendRequest(ExecuteCommandRequest.type, { command, arguments: arg === undefined ? [] : [arg] })) as T;
   } catch (e) {
-    void vscode.window.showErrorMessage(`PhiTeX: ${(e as Error).message ?? e}`);
+    void vscode.window.showErrorMessage(tr("vscode.phitex", { error: (e as Error).message ?? e }));
   }
 }
 const size = (b: number) => (b >= 1073741824 ? `${(b / 1073741824).toFixed(1)} GB` : b >= 1048576 ? `${Math.round(b / 1048576)} MB` : `${Math.round(b / 1024)} kB`);
 type Cache = { scope: "build" | "packages"; location: string; bytes: number; entries: number; last_used: string | null; hits: number; misses: number };
 const ago = (iso: string | null) => {
-  if (!iso) return "never used";
+  if (!iso) return tr("vscode.never_used");
   const s = (Date.now() - Date.parse(iso)) / 1000;
-  return s < 90 ? "used just now" : s < 5400 ? `used ${Math.round(s / 60)} min ago` : s < 129600 ? `used ${Math.round(s / 3600)} h ago` : `used ${Math.round(s / 86400)} days ago`;
+  return s < 90 ? tr("vscode.used_just_now") : s < 5400 ? tr("vscode.used_min_ago", { n: Math.round(s / 60) }) : s < 129600 ? tr("vscode.used_h_ago", { n: Math.round(s / 3600) }) : tr("vscode.used_days_ago", { n: Math.round(s / 86400) });
 };
 
 /**
@@ -136,7 +137,7 @@ const PROTOCOL = 1;
 /** The TeX engine for a project's main file (texengine.ts), the setting phitex.texEngine's; one not runnable yet said. */
 function texEngine(main: string | undefined): string {
   const r = texEngineOf(main, vscode.workspace.getConfiguration("phitex").get<string>("texEngine") ?? "auto");
-  if (r.unready) void vscode.window.showWarningMessage(`PhiTeX: This project needs ${r.unready}, which the Wasm engine doesn't support yet. The preview uses pdfLaTeX instead.`);
+  if (r.unready) void vscode.window.showWarningMessage(tr("vscode.phitex_this_project_needs", { engine: r.unready }));
   return r.engine;
 }
 
@@ -186,19 +187,25 @@ export function activate(ctx: vscode.ExtensionContext): void {
     ),
     // (another TeX engine chosen: the open builtin preview typeset again with it)
     vscode.workspace.onDidChangeConfiguration((e) => void (e.affectsConfiguration("phitex.texEngine") && current && builtinView === current.view && restart())),
-    vscode.commands.registerCommand("phitex.savePdf", () => (current ? current.save() : void vscode.window.showWarningMessage("PhiTeX: Open the preview first."))),
+    // (the language: the extension's words at once, the preview's when it opens again)
+    vscode.workspace.onDidChangeConfiguration((e) => {
+      if (!e.affectsConfiguration("phitex.language")) return;
+      chooseLang();
+      if (current) void vscode.window.showInformationMessage(tr("vscode.language_changed"), tr("vscode.restart")).then((a) => a === tr("vscode.restart") && void vscode.commands.executeCommand("phitex.restart"));
+    }),
+    vscode.commands.registerCommand("phitex.savePdf", () => (current ? current.save() : void vscode.window.showWarningMessage(tr("vscode.phitex_open_preview_first")))),
     vscode.commands.registerCommand("phitex.showLog", () => log.show()),
     // (the main file picked again: from the folder's files with a \documentclass; the preview then opens on it)
     vscode.commands.registerCommand("phitex.chooseMain", async () => {
       const ed = vscode.window.activeTextEditor;
       const ws = ed ? vscode.workspace.getWorkspaceFolder(ed.document.uri) : vscode.workspace.workspaceFolders?.[0];
       const folder = current?.folder ?? (ws?.uri.scheme === "file" ? ws.uri.fsPath : undefined);
-      if (!folder) return void vscode.window.showWarningMessage("PhiTeX: Open a .tex file in a folder first.");
+      if (!folder) return void vscode.window.showWarningMessage(tr("vscode.phitex_open_tex_file"));
       const m = mainFor(folder, (await loadProject(folder, log, /\.tex$/i)).files, undefined);
-      if (!m) return void vscode.window.showErrorMessage("PhiTeX: No .tex file with \\documentclass found in this folder.");
+      if (!m) return void vscode.window.showErrorMessage(tr("vscode.phitex_no_tex_file"));
       const pick = await vscode.window.showQuickPick(
-        m.names.map((n) => ({ label: n, description: n === m.main && !m.ask ? "current main file" : undefined })),
-        { title: "PhiTeX: Choose the main file", placeHolder: "The file PhiTeX builds. Your choice is remembered for this folder." },
+        m.names.map((n) => ({ label: n, description: n === m.main && !m.ask ? tr("vscode.current_main_file") : undefined })),
+        { title: tr("vscode.phitex_choose_main_file"), placeHolder: tr("vscode.file_phitex_builds_your") },
       );
       if (!pick) return;
       await mainPicked(folder, pick.label, current?.folder === folder ? m.main : undefined);
@@ -211,24 +218,24 @@ export function activate(ctx: vscode.ExtensionContext): void {
     vscode.commands.registerCommand("phitex.clearCache", async (scope?: string) => {
       if (!scope) return void (await vscode.commands.executeCommand("phitex.caches"));
       const r = await exec<{ freed_bytes: number }>("phitex.clearCache", { scope });
-      if (r) void vscode.window.showInformationMessage(`PhiTeX: Cleared the ${scope === "all" ? "" : scope + " "}cache${scope === "all" ? "s" : ""} and freed ${size(r.freed_bytes)}.`);
+      if (r) void vscode.window.showInformationMessage(tr(scope === "all" ? "vscode.cleared_caches" : "vscode.cleared_scope_cache", { scope, size: size(r.freed_bytes) }));
     }),
     vscode.commands.registerCommand("phitex.caches", async () => {
       const r = await exec<{ caches: Cache[] }>("phitex.cacheStats");
       if (!r) return;
       type Item = vscode.QuickPickItem & { scope?: string };
-      const name = { build: "Build cache", packages: "Package cache" };
+      const name = { build: tr("vscode.build_cache"), packages: tr("vscode.package_cache") };
       const items: Item[] = r.caches.map((c) => ({
         label: `$(database) ${name[c.scope] ?? c.scope}`,
-        description: `${size(c.bytes)} · ${c.entries} entries`,
-        detail: `${c.location} · ${ago(c.last_used)} · this session: ${c.hits} hits, ${c.misses} misses`,
+        description: tr("vscode.entries", { size: size(c.bytes), entries: c.entries }),
+        detail: tr("vscode.this_session_hits_misses", { location: c.location, ago: ago(c.last_used), hits: c.hits, misses: c.misses }),
         scope: c.scope,
       }));
-      items.push({ label: "$(trash) Clear all", scope: "all" });
-      const pick = await vscode.window.showQuickPick(items, { title: "PhiTeX: Clear cache (pick one or all)" });
+      items.push({ label: `$(trash) ${tr("vscode.trash_clear_all")}`, scope: "all" });
+      const pick = await vscode.window.showQuickPick(items, { title: tr("vscode.phitex_clear_cache_pick") });
       if (!pick?.scope) return;
-      const what = pick.scope === "all" ? "all caches" : `the ${pick.scope} cache`;
-      if ((await vscode.window.showWarningMessage(`PhiTeX: Clear ${what}?`, { modal: true }, "Clear")) === "Clear") await vscode.commands.executeCommand("phitex.clearCache", pick.scope);
+      const what = pick.scope === "all" ? tr("vscode.all_caches") : tr("vscode.the_scope_cache", { scope: pick.scope });
+      if ((await vscode.window.showWarningMessage(tr("vscode.clear_what", { what }), { modal: true }, tr("vscode.clear"))) === tr("vscode.clear")) await vscode.commands.executeCommand("phitex.clearCache", pick.scope);
     }),
     vscode.commands.registerCommand("phitex.switchEngine", async () => {
       const to = engineSetting() === "builtin" ? "phitex watch" : "builtin";
@@ -237,27 +244,27 @@ export function activate(ctx: vscode.ExtensionContext): void {
       const target = set?.workspaceFolderValue !== undefined ? vscode.ConfigurationTarget.WorkspaceFolder : set?.workspaceValue !== undefined ? vscode.ConfigurationTarget.Workspace : vscode.ConfigurationTarget.Global;
       await vscode.workspace.getConfiguration("phitex").update("engine", to, target);
       if (current) await restart();
-      void vscode.window.showInformationMessage(`PhiTeX: Now using the ${to === "builtin" ? "Wasm engine (WebAssembly, inside VS Code)" : "native engine (phitex watch)"}.`);
+      void vscode.window.showInformationMessage(tr(to === "builtin" ? "vscode.now_using_wasm" : "vscode.now_using_native"));
     }),
     vscode.commands.registerCommand("phitex.menu", async () => {
-      const other = engineSetting() === "builtin" ? "the native engine (phitex watch)" : "the Wasm engine (WebAssembly)";
+      const other = engineSetting() === "builtin" ? tr("vscode.switch_to_native") : tr("vscode.switch_to_wasm");
       type Item = vscode.QuickPickItem & { run(): unknown };
       const items: Item[] = [
         ...(current
           ? [
-              { label: "$(eye) Show the preview", run: () => current?.view.reveal(vscode.ViewColumn.Beside, true) },
-              { label: "$(file-pdf) Download PDF", run: () => current?.save() },
-              { label: "$(debug-restart) Restart", run: restart },
-              ...(server ? [{ label: "$(refresh) Clean rebuild", run: () => vscode.commands.executeCommand("phitex.rebuild") }, { label: "$(database) Clear cache…", run: () => vscode.commands.executeCommand("phitex.caches") }] : []),
-              { label: "$(debug-stop) Stop", description: "Closes the preview", run: stop },
+              { label: `$(eye) ${tr("vscode.eye_show_preview")}`, run: () => current?.view.reveal(vscode.ViewColumn.Beside, true) },
+              { label: `$(file-pdf) ${tr("vscode.file_pdf_download_pdf")}`, run: () => current?.save() },
+              { label: `$(debug-restart) ${tr("vscode.debug_restart_restart")}`, run: restart },
+              ...(server ? [{ label: `$(refresh) ${tr("vscode.refresh_clean_rebuild")}`, run: () => vscode.commands.executeCommand("phitex.rebuild") }, { label: `$(database) ${tr("vscode.database_clear_cache")}`, run: () => vscode.commands.executeCommand("phitex.caches") }] : []),
+              { label: `$(debug-stop) ${tr("vscode.debug_stop_stop")}`, description: tr("vscode.closes_preview"), run: stop },
             ]
-          : [{ label: "$(zap) Open the preview", description: "Ctrl+Alt+P", run: () => open() }]),
-        { label: "$(arrow-swap) Switch engine", description: `to ${other}`, run: () => vscode.commands.executeCommand("phitex.switchEngine") },
-        { label: "$(file) Choose main file…", run: () => vscode.commands.executeCommand("phitex.chooseMain") },
-        { label: "$(output) View log", run: () => log.show() },
-        { label: "$(gear) Settings", run: () => vscode.commands.executeCommand("workbench.action.openSettings", "@ext:accl-kaust.phitex") },
+          : [{ label: `$(zap) ${tr("vscode.zap_open_preview")}`, description: tr("vscode.ctrl_alt_p"), run: () => open() }]),
+        { label: `$(arrow-swap) ${tr("vscode.arrow_swap_switch_engine")}`, description: other, run: () => vscode.commands.executeCommand("phitex.switchEngine") },
+        { label: `$(file) ${tr("vscode.file_choose_main_file")}`, run: () => vscode.commands.executeCommand("phitex.chooseMain") },
+        { label: `$(output) ${tr("vscode.output_view_log")}`, run: () => log.show() },
+        { label: `$(gear) ${tr("vscode.gear_settings")}`, run: () => vscode.commands.executeCommand("workbench.action.openSettings", "@ext:accl-kaust.phitex") },
       ];
-      const pick = await vscode.window.showQuickPick(items, { title: "PhiTeX: Show actions", placeHolder: status.state === "off" ? "Not running" : `Running: ${engineSetting()}` });
+      const pick = await vscode.window.showQuickPick(items, { title: tr("vscode.phitex_show_actions"), placeHolder: status.state === "off" ? tr("vscode.not_running") : tr("vscode.running", { engine: engineSetting() }) });
       await pick?.run();
     }),
   );
@@ -274,9 +281,9 @@ function disconnected(view: vscode.WebviewPanel, why: string): void {
 /** The engine stopped by itself: the status bar says so, and a notification offers what to do. */
 function crashed(why: string, log: vscode.OutputChannel): void {
   status.set({ state: "crashed" });
-  void vscode.window.showErrorMessage(`PhiTeX: ${why}`, "Restart", "View log").then((a) => {
-    if (a === "Restart") void vscode.commands.executeCommand("phitex.restart");
-    if (a === "View log") log.show();
+  void vscode.window.showErrorMessage(tr("vscode.phitex_2", { why }), tr("vscode.restart"), tr("vscode.view_log")).then((a) => {
+    if (a === tr("vscode.restart")) void vscode.commands.executeCommand("phitex.restart");
+    if (a === tr("vscode.view_log")) log.show();
   });
 }
 
@@ -291,7 +298,7 @@ function crashed(why: string, log: vscode.OutputChannel): void {
  */
 function tabsAt(ext: vscode.Uri, from: vscode.WebviewPanel, engine: "builtin" | "watch", core: Relayed, folder: string, pdf: () => void, log: vscode.OutputChannel, main: string, asks: (view: vscode.WebviewPanel) => vscode.Disposable): (k: number, top: number | null) => void {
   const open = (k: number, top: number | null): void => {
-    const v = vscode.window.createWebviewPanel("phitex.previewAt", `⚡ PhiTeX · page ${k + 1}`, { viewColumn: from.viewColumn ?? vscode.ViewColumn.Beside, preserveFocus: false }, {
+    const v = vscode.window.createWebviewPanel("phitex.previewAt", tr("vscode.phitex_page", { page: k + 1 }), { viewColumn: from.viewColumn ?? vscode.ViewColumn.Beside, preserveFocus: false }, {
       enableScripts: true,
       retainContextWhenHidden: true,
       localResourceRoots: [vscode.Uri.joinPath(ext, "dist"), vscode.Uri.joinPath(ext, "fonts")],
@@ -327,9 +334,9 @@ let restrictedSaid = false;
 function restricted(): void {
   if (restrictedSaid) return;
   restrictedSaid = true;
-  const trust = "Manage Workspace Trust";
+  const trust = tr("vscode.manage_workspace_trust");
   void vscode.window
-    .showInformationMessage("PhiTeX: This folder is in Restricted Mode, so the native engine (phitex watch) is turned off because it runs TeX on your machine. The preview uses the Wasm engine, which is sandboxed in VS Code. Trust the folder to use phitex watch.", trust)
+    .showInformationMessage(tr("vscode.phitex_this_folder_restricted"), trust)
     .then((a) => a === trust && void vscode.commands.executeCommand("workbench.trust.manage"));
 }
 
@@ -337,7 +344,7 @@ async function preview(ctx: vscode.ExtensionContext, root: string, log: vscode.O
   const ed = vscode.window.activeTextEditor;
   const ws = at ? { uri: vscode.Uri.file(at) } : ed ? vscode.workspace.getWorkspaceFolder(ed.document.uri) : vscode.workspace.workspaceFolders?.[0];
   if (!ws || ws.uri.scheme !== "file") {
-    void vscode.window.showErrorMessage("PhiTeX: Open a .tex file in a folder first.");
+    void vscode.window.showErrorMessage(tr("vscode.phitex_open_tex_file"));
     return;
   }
   const folder = ws.uri.fsPath;
@@ -362,7 +369,7 @@ async function preview(ctx: vscode.ExtensionContext, root: string, log: vscode.O
   const main = mains?.main;
   // (the main file itself can't be read: an error, not a skip)
   const unread = mainUnreadable(main, project);
-  if (!main || unread) return void (disk.dispose(), vscode.window.showErrorMessage(unread ?? "PhiTeX: No .tex file with \\documentclass found in this folder."));
+  if (!main || unread) return void (disk.dispose(), vscode.window.showErrorMessage(unread ?? tr("vscode.phitex_no_tex_file")));
   // (the job's own PDF is its output, not one of its files)
   delete project.binaries[jobPdf(main)];
   builtinFolder = folder;
@@ -374,8 +381,8 @@ async function preview(ctx: vscode.ExtensionContext, root: string, log: vscode.O
       // its workers ended, its threads may never return)
       if (builtin === started) builtin = undefined;
       void started.then(({ core }) => core.end(true), () => undefined);
-      if (builtinView) disconnected(builtinView, /[.!?]$/.test(why) ? why : `The Wasm engine stopped (${why}).`);
-      crashed(`The Wasm engine stopped (${why}).`, log);
+      if (builtinView) disconnected(builtinView, /[.!?]$/.test(why) ? why : tr("vscode.wasm_engine_stopped", { why }));
+      crashed(tr("vscode.wasm_engine_stopped", { why }), log);
     }, graphKv && kvGraphs(graphKv, () => builtinFolder, GRAPH_CAP, graphOn)));
     // (its events, once per core: the status bar's)
     void started.then(({ session }) => session.onEvent((e) => status.event(e as never)), () => undefined);
@@ -399,7 +406,7 @@ async function preview(ctx: vscode.ExtensionContext, root: string, log: vscode.O
     disk.dispose();
     view.dispose();
     status.set({ state: "off" });
-    return void vscode.window.showErrorMessage(`PhiTeX: The engine didn't start: ${e}`);
+    return void vscode.window.showErrorMessage(tr("vscode.phitex_engine_didn_t", { error: String(e) }));
   }
   // (the document's language server, in this process: the editor's buffers,
   // diagnostics, a double-click's source (window/showDocument), the cursor,
@@ -461,7 +468,7 @@ async function preview(ctx: vscode.ExtensionContext, root: string, log: vscode.O
   const r = await session.request({ op: "open", main, files: project.files, engine, latexmk: rc && { files: rc, exact: false }, projectFiles: rc && [...Object.keys(project.files), ...Object.keys(project.binaries)], caseInsensitive: caseInsensitive(folder, main) } as never);
   if (!r.ok) {
     log.appendLine(`open: ${r.error}`);
-    void vscode.window.showErrorMessage(`PhiTeX: ${r.error}`);
+    void vscode.window.showErrorMessage(tr("vscode.phitex_3", { error: r.error ?? "" }));
     return view.dispose();
   }
   if (closed) return;
@@ -672,7 +679,7 @@ const phitexRuns = async (cmd: string) => (await probeNative(cmd)).ok;
  */
 function nativeFailed(n: Exclude<Native, { ok: true }>, open: () => unknown): void {
   status.set({ state: "off" });
-  const install = "Install phitex", builtin = "Use Wasm engine", setting = "Open setting";
+  const install = tr("vscode.install_phitex"), builtin = tr("vscode.use_wasm_engine"), setting = tr("vscode.open_setting");
   void vscode.window.showErrorMessage(nativeProblem(n), install, builtin, setting).then(async (a) => {
     if (a === install) void vscode.env.openExternal(vscode.Uri.parse(INSTALL_URL));
     if (a === setting) void vscode.commands.executeCommand("workbench.action.openSettings", "phitex.path");
@@ -699,16 +706,12 @@ async function downloads(ctx: vscode.ExtensionContext): Promise<"builtin" | "wat
   const cmd = vscode.workspace.getConfiguration("phitex").get<string>("path") || "phitex";
   // (in Restricted Mode, the native command is neither run nor offered)
   const watch = vscode.workspace.isTrusted && (await phitexRuns(cmd));
-  const local = "Use my TeX Live", allow = "Allow downloads";
+  const local = tr("vscode.use_my_tex_live"), allow = tr("vscode.allow_downloads");
   const pick = await vscode.window.showInformationMessage(
-    "PhiTeX: download TeX Live packages?",
+    tr("vscode.phitex_download_tex_live"),
     {
       modal: true,
-      detail:
-        "The Wasm engine downloads the TeX Live packages your documents use from PhiTeX's package server (v1.shelf.phitex.org) and keeps them for offline use. Nothing about your documents is sent.\n\n" +
-        (watch
-          ? `Or PhiTeX can use your own TeX Live through the phitex command (${cmd}) and download nothing.`
-          : 'To use your own TeX Live instead, install the phitex command (phitex.org/install.html) and set "PhiTeX: Engine" to "Native".'),
+      detail: `${tr("vscode.downloads_detail")}\n\n${watch ? tr("vscode.downloads_or_native", { cmd }) : tr("vscode.downloads_install_native")}`,
     },
     ...(watch ? [local, allow] : [allow]),
   );
@@ -777,7 +780,7 @@ async function startWatch(ext: vscode.Uri, folder: string, ed: vscode.TextEditor
   const mains = mainFor(folder, files, active);
   const main = mains?.main;
   const unread = mainUnreadable(main, texts);
-  if (!main || unread) return void vscode.window.showErrorMessage(unread ?? "PhiTeX: No .tex file with \\documentclass found in this folder.");
+  if (!main || unread) return void vscode.window.showErrorMessage(unread ?? tr("vscode.phitex_no_tex_file"));
   const setting = vscode.workspace.getConfiguration("phitex").get<string>("path") || "phitex";
   // (which file that is, and whether it can: a missing or old one said once, nothing started)
   const native = await probeNative(setting, folder);
@@ -802,7 +805,7 @@ async function startWatch(ext: vscode.Uri, folder: string, ed: vscode.TextEditor
   const waiting = () => {
     const esc = (t: string) => t.replace(/[&<>"]/g, (c) => `&#${c.charCodeAt(0)};`);
     view.webview.html = `<!doctype html><html><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline';"></head>
-<body style="font:13px system-ui,sans-serif;padding:24px;color:var(--vscode-foreground)"><b>Starting phitex watch…</b><pre style="opacity:.75">${esc(said.slice(-8).join("\n"))}</pre></body></html>`;
+<body style="font:13px system-ui,sans-serif;padding:24px;color:var(--vscode-foreground)"><b>${esc(tr("vscode.starting_phitex_watch_ellipsis"))}</b><pre style="opacity:.75">${esc(said.slice(-8).join("\n"))}</pre></body></html>`;
   };
   waiting();
   const client = ownCommands(new LanguageClient(
@@ -856,9 +859,9 @@ async function startWatch(ext: vscode.Uri, folder: string, ed: vscode.TextEditor
     watches.delete(client);
     view.dispose();
     status.set({ state: "off" });
-    void vscode.window.showErrorMessage(`PhiTeX: phitex ${native.version} (${cmd}) didn't start the preview. See the PhiTeX output for details.`, "View log", "Use Wasm engine").then(async (a) => {
-      if (a === "View log") log.show();
-      if (a === "Use Wasm engine") await vscode.workspace.getConfiguration("phitex").update("engine", "builtin", vscode.ConfigurationTarget.Global), void vscode.commands.executeCommand("phitex.preview");
+    void vscode.window.showErrorMessage(tr("vscode.phitex_phitex_didn_t", { version: native.version, cmd }), tr("vscode.view_log"), tr("vscode.use_wasm_engine")).then(async (a) => {
+      if (a === tr("vscode.view_log")) log.show();
+      if (a === tr("vscode.use_wasm_engine")) await vscode.workspace.getConfiguration("phitex").update("engine", "builtin", vscode.ConfigurationTarget.Global), void vscode.commands.executeCommand("phitex.preview");
     });
     return;
   }
@@ -870,9 +873,9 @@ async function startWatch(ext: vscode.Uri, folder: string, ed: vscode.TextEditor
   if (!(Number(init?.capabilities.experimental?.phitex?.protocol) >= PROTOCOL)) {
     // (Upgrade: phitex upgrade in a terminal, where it asks before it installs; then PhiTeX: Restart)
     void vscode.window
-      .showErrorMessage(`PhiTeX: phitex ${init?.serverInfo?.version ?? "(unknown version)"} is too old for this extension. Run \`phitex upgrade\`, then run PhiTeX: Restart.`, "Upgrade")
+      .showErrorMessage(tr("vscode.too_old_upgrade", { version: init?.serverInfo?.version ?? tr("vscode.unknown_version") }), tr("vscode.upgrade"))
       .then((a) => {
-        if (a !== "Upgrade") return;
+        if (a !== tr("vscode.upgrade")) return;
         const t = vscode.window.createTerminal("phitex upgrade");
         t.show();
         // (quoted only with a space in its path: PowerShell runs a quoted path by `&`)
@@ -909,8 +912,8 @@ async function startWatch(ext: vscode.Uri, folder: string, ed: vscode.TextEditor
       // (stopped as asked, phitex.stop: its last phitex/status said so; else it exited by itself)
       if (status.state === "stopped") return void view.dispose();
       status.set({ state: "crashed" });
-      disconnected(view, "phitex watch stopped unexpectedly.");
-      crashed("phitex watch stopped unexpectedly.", log);
+      disconnected(view, tr("vscode.phitex_watch_stopped_unexpectedly"));
+      crashed(tr("vscode.phitex_watch_stopped_unexpectedly"), log);
     }),
   );
 }

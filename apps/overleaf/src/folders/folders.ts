@@ -7,7 +7,7 @@
 // folder deleted meanwhile) changes nothing.
 
 import { upgrade, type Steps } from "../common/format.ts";
-
+import { tr } from "../common/viewer/i18n/index.ts";
 export type Id = string;
 
 /** The stored folders' format (common/src/format.ts): written with every save, checked at every read. */
@@ -47,9 +47,9 @@ export const MAX_STATUS = 40;
 /** Why `name` can't name a status (`self`: the one being renamed), or null. */
 export function invalidStatus(s: State, name: string, self?: Id): string | null {
   name = name.trim();
-  if (!name) return "Name is empty";
-  if (name.length > MAX_STATUS) return `Name is over ${MAX_STATUS} characters`;
-  if (statusesOf(s).some((x) => x.id !== self && x.name.toLowerCase() === name.toLowerCase())) return `"${name}" already exists`;
+  if (!name) return tr("olfolders.name_empty");
+  if (name.length > MAX_STATUS) return tr("olfolders.name_over_characters", { max: MAX_STATUS });
+  if (statusesOf(s).some((x) => x.id !== self && x.name.toLowerCase() === name.toLowerCase())) return tr("olfolders.already_exists", { name });
   return null;
 }
 
@@ -104,10 +104,10 @@ const siblings = (s: State, parent: Id | null) => Object.entries(s.folders).filt
 /** Why `name` can't name a folder in `parent` (`self`: the folder being renamed), or null. */
 export function invalid(s: State, parent: Id | null, name: string, self?: Id): string | null {
   name = name.trim();
-  if (!name) return "Name is empty";
-  if (name.length > MAX_NAME) return `Name is over ${MAX_NAME} characters`;
+  if (!name) return tr("olfolders.name_empty");
+  if (name.length > MAX_NAME) return tr("olfolders.name_over_characters_2", { max: MAX_NAME });
   if (siblings(s, parent).some(([id, f]) => id !== self && f.name.toLowerCase() === name.toLowerCase()))
-    return `"${name}" already exists here`;
+    return tr("olfolders.already_exists_here", { name });
   return null;
 }
 

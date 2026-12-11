@@ -14,7 +14,7 @@ cd "$(dirname "$0")/../.."
 # (the extension unpacked in build/vscode/: its manifest, README and icons
 # from apps/vscode, the rest built; nothing written into apps/)
 rm -rf build/vscode && mkdir -p build/vscode/dist
-cp -r apps/vscode/{package.json,README.md,icon.png,media,.vscodeignore} build/vscode/
+cp -r apps/vscode/{package.json,package.nls.json,README.md,icon.png,media,.vscodeignore} build/vscode/ && cp apps/vscode/package.nls.*.json build/vscode/
 
 tools/sandbox bash -c 'cd apps/vscode && ../../node_modules/.bin/tsc -p .'
 es=(node_modules/.bin/esbuild --bundle --log-level=warning --sourcemap=inline)

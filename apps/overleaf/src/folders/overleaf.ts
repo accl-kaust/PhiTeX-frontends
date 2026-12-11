@@ -4,6 +4,8 @@
 // Everything internal to Overleaf's dashboard lives here: when Overleaf
 // changes, this file does.
 
+import { tr } from "../common/viewer/i18n/index.ts";
+
 export type Project = {
   id: string;
   name: string;
@@ -35,9 +37,9 @@ export type Dashboard = {
 
 /** Who owns a project, as the table says it: "You", else the owner's name. */
 export function ownerName(p: Project): string {
-  if (p.accessLevel === "owner") return "You";
+  if (p.accessLevel === "owner") return tr("olfolders.you");
   const o = p.owner;
-  return [o?.firstName, o?.lastName].filter(Boolean).join(" ").trim() || o?.email || "Someone";
+  return [o?.firstName, o?.lastName].filter(Boolean).join(" ").trim() || o?.email || tr("olfolders.someone");
 }
 
 /** The dashboard's state as of its last render (read it again after a change), or null off the dashboard. */

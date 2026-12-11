@@ -23,7 +23,7 @@
 
 import type { PageFetch } from "./history.ts";
 import { readZip } from "./common/zip.ts";
-
+import { tr } from "./common/viewer/i18n/index.ts";
 export interface OlUser {
   id?: string;
   first_name?: string;
@@ -417,7 +417,7 @@ export class ProjectHistory {
   }
 
   private async get<T>(u: string): Promise<T> {
-    if (this.abort.signal.aborted) throw new Error("You left the project");
+    if (this.abort.signal.aborted) throw new Error(tr("olhistory.you_left_project"));
     const r = await this.fetcher(`${this.base()}${u}`, { credentials: "include" });
     if (!r.ok) throw new Error(`Overleaf returned ${r.status} for ${u.replace(/\?.*/, "")}`);
     return (await r.json()) as T;
@@ -445,7 +445,7 @@ export class ProjectHistory {
         this.updatesNext = page.nextBeforeTimestamp;
         this.updatesDone = !page.nextBeforeTimestamp;
         const oldest = this.updates.at(-1)?.fromV ?? 0;
-        this.say(this.updatesDone ? "" : `Reading history… ${(this.latest - oldest).toLocaleString()} of ~${this.latest.toLocaleString()} edits`, this.latest - oldest, this.latest);
+        this.say(this.updatesDone ? "" : tr("olhistory.reading_history_edits", { done: this.latest - oldest, total: this.latest }), this.latest - oldest, this.latest);
       } finally {
         this.updatesBusy = null;
       }
@@ -535,16 +535,16 @@ export class ProjectHistory {
       while (r.version < this.raw.length) {
         await r.apply(this.raw[r.version], (h) => this.blob(h), snapshot);
         if (performance.now() - tick > 12) {
-          this.say(`Working out who wrote each character… ${r.version.toLocaleString()} of ${total().toLocaleString()} edits`, r.version, total());
+          this.say(tr("olhistory.working_out_who_wrote", { done: r.version, total: total() }), r.version, total());
           await new Promise((ok) => setTimeout(ok, 0));
-          if (this.abort.signal.aborted) throw new Error("You left the project");
+          if (this.abort.signal.aborted) throw new Error(tr("olhistory.you_left_project"));
           tick = performance.now();
         }
       }
     };
     await apply();
     for (;;) {
-      this.say(`Reading history… ${this.raw.length.toLocaleString()} of ~${total().toLocaleString()} edits`, this.raw.length, total());
+      this.say(tr("olhistory.reading_history_edits_2", { done: this.raw.length, total: total() }), this.raw.length, total());
       const page = await this.get<{ changes: RawChange[]; hasMore: boolean } | RawChange[]>(`/changes?since=${this.raw.length}&paginated=true`);
       const changes = Array.isArray(page) ? page : page.changes;
       this.raw.push(...changes);

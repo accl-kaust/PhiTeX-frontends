@@ -6,7 +6,7 @@
 // native or wasm); the builtin engine's events say the same meanwhile.
 
 import * as vscode from "vscode";
-
+import { tr } from "../../../common/src/viewer/i18n/index.ts";
 export type EngineState = "off" | "starting" | "fetching" | "format" | "typesetting" | "ready" | "failed" | "stopped" | "crashed";
 
 /** As phitex/status says it. */
@@ -63,45 +63,45 @@ export class StatusItem implements vscode.Disposable {
   private draw(): void {
     const s = this.now;
     const it = this.item;
-    const engine = s.engine === "native" ? `Native (phitex watch${this.nativeBinary ? `: ${this.nativeBinary}` : ""})` : s.engine === "wasm" ? "Wasm (WebAssembly)" : "";
+    const engine = s.engine === "native" ? tr("vscode.native_watch", { binary: this.nativeBinary ? `: ${this.nativeBinary}` : "" }) : s.engine === "wasm" ? tr("vscode.wasm_webassembly") : "";
     const problems = `${s.errors ? ` $(error) ${s.errors}` : ""}${s.warnings ? ` $(warning) ${s.warnings}` : ""}`;
     it.backgroundColor = s.state === "crashed" ? new vscode.ThemeColor("statusBarItem.errorBackground") : s.state === "failed" ? new vscode.ThemeColor("statusBarItem.warningBackground") : undefined;
     switch (s.state) {
       case "off":
         it.text = "$(zap) PhiTeX";
-        it.tooltip = "PhiTeX: Not running. Click for actions, or press Ctrl+Alt+P to open the preview.";
+        it.tooltip = tr("vscode.phitex_not_running_click");
         break;
       case "starting":
         it.text = "$(loading~spin) PhiTeX";
-        it.tooltip = `PhiTeX: Starting${engine ? ` (${engine})` : ""}`;
+        it.tooltip = engine ? tr("vscode.status_starting_engine", { engine }) : tr("vscode.starting");
         break;
       case "fetching":
-        it.text = `$(loading~spin) PhiTeX: ${s.name || "packages"}`;
-        it.tooltip = `PhiTeX: Downloading ${s.name || "packages"}. They are kept for next time.`;
+        it.text = `$(loading~spin) PhiTeX: ${s.name || tr("vscode.packages_word")}`;
+        it.tooltip = tr("vscode.downloading_kept", { name: s.name || tr("vscode.packages_word") });
         break;
       case "format":
-        it.text = "$(loading~spin) PhiTeX: format";
-        it.tooltip = "PhiTeX: Preparing the format (once per PhiTeX update)";
+        it.text = `$(loading~spin) PhiTeX: ${tr("vscode.format_word")}`;
+        it.tooltip = tr("vscode.phitex_preparing_format_once");
         break;
       case "typesetting":
-        it.text = `$(loading~spin) PhiTeX${s.pages ? `: p. ${s.pages}` : ""}`;
-        it.tooltip = "PhiTeX: Building…";
+        it.text = `$(loading~spin) PhiTeX${s.pages ? `: ${tr("vscode.page_short", { page: s.pages })}` : ""}`;
+        it.tooltip = tr("vscode.phitex_building");
         break;
       case "ready":
         it.text = `$(zap) ${s.ms !== undefined ? `${Math.round(s.ms)} ms` : "PhiTeX"}${problems}`;
-        it.tooltip = `PhiTeX: Built${s.ms !== undefined ? ` in ${Math.round(s.ms)} ms` : ""}, ${s.pages ?? 0} page${s.pages === 1 ? "" : "s"}${engine ? ` · ${engine}` : ""}. Click for actions.`;
+        it.tooltip = tr(s.ms !== undefined ? "vscode.built_in_tooltip" : "vscode.built_tooltip", { ms: Math.round(s.ms ?? 0), n: s.pages ?? 0, engine: engine ? ` · ${engine}` : "" });
         break;
       case "failed":
-        it.text = `$(error) PhiTeX${problems || " failed"}`;
-        it.tooltip = "PhiTeX: The build stopped. See the problems in the preview. Click for actions.";
+        it.text = `$(error) PhiTeX${problems || ` ${tr("vscode.failed_word")}`}`;
+        it.tooltip = tr("vscode.phitex_build_stopped_see");
         break;
       case "stopped":
         it.text = "$(zap) PhiTeX";
-        it.tooltip = "PhiTeX: Stopped. Click for actions, or press Ctrl+Alt+P to open the preview.";
+        it.tooltip = tr("vscode.phitex_stopped_click_for");
         break;
       case "crashed":
-        it.text = "$(warning) PhiTeX stopped";
-        it.tooltip = "PhiTeX: The engine stopped unexpectedly. Click to restart it or view the log.";
+        it.text = `$(warning) ${tr("vscode.warning_phitex_stopped")}`;
+        it.tooltip = tr("vscode.phitex_engine_stopped_unexpectedly");
         break;
     }
   }

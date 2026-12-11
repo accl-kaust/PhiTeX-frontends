@@ -9,12 +9,12 @@
 // the open one, each with its place. Drawn by ui.ts.
 
 import { subtree, type Id } from "./folders.ts";
-import { ago, h, icon } from "../dom.ts";
+import { ago, h, icon, rich } from "../dom.ts";
 import { blankCell, statusCell } from "./status.ts";
 import { PAGE, pathChip, relPath, vocabulary, type View } from "./ui.ts";
 import { marks, suggest, type Suggestion } from "./query.ts";
 import { dashboard, ownerName } from "./overleaf.ts";
-
+import { tr as l10n } from "../common/viewer/i18n/index.ts";
 export function renderTable(v: View) {
   const table = document.querySelector<HTMLTableElement>("#project-list-root table.project-dash-table:not(.olf-recent-table)");
   const projects = table?.querySelector(":scope > tbody:not(.olf-rows)");
@@ -34,7 +34,7 @@ export function renderTable(v: View) {
   let recent: HTMLElement[] = [];
   if (v.found) {
     const rows = v.found.folders.map(({ id }) => folderRow(v, id, v.state.folders[id].name));
-    if (!rows.length && !v.found.projects.size) rows.push(h("tr", { class: "olf-empty" }, h("td", { colspan: "8" }, `Nothing ${v.current ? "in this folder " : ""}matches “${v.query.trim()}”.`)));
+    if (!rows.length && !v.found.projects.size) rows.push(h("tr", { class: "olf-empty" }, h("td", { colspan: "8" }, l10n(v.current ? "olfolders.nothing_in_folder_matches" : "olfolders.nothing_matches", { query: v.query.trim() }))));
     body.replaceChildren(...rows);
   } else {
     const children = Object.entries(v.state.folders)
@@ -42,14 +42,14 @@ export function renderTable(v: View) {
       .sort(([, a], [, b]) => a.name.localeCompare(b.name, undefined, { sensitivity: "base", numeric: true }));
     const rows = children.map(([id, f]) => folderRow(v, id, f.name));
     if (v.current && !rows.length && !v.page.total)
-      rows.push(h("tr", { class: "olf-empty", "data-drop": v.current }, h("td", { colspan: "8" }, "This folder is empty. Drag projects here.")));
+      rows.push(h("tr", { class: "olf-empty", "data-drop": v.current }, h("td", { colspan: "8" }, l10n("olfolders.this_folder_empty_drag"))));
     // (the top level: the projects edited last, from any folder, in a card of their own
     // above Overleaf's, whose rows then begin with the folders, under a heading)
     recent = v.current === null ? recentRows(v) : [];
-    if (recent.length && children.length) rows.unshift(groupRow("Folders"));
+    if (recent.length && children.length) rows.unshift(groupRow(l10n("olfolders.folders")));
     body.replaceChildren(...rows);
   }
-  recentCard(table, recent.length ? [groupRow("Recent"), ...recent] : []);
+  recentCard(table, recent.length ? [groupRow(l10n("olfolders.recent")), ...recent] : []);
   searchBox(v);
   crumbs(v);
   newFolderButton(v);
@@ -138,7 +138,7 @@ function recentRows(v: View): HTMLElement[] {
       const tr = h("tr", { class: "olf-recent-row", "data-project": p.id, draggable: "true" },
         h("td", { class: "dash-cell-checkbox d-none d-md-table-cell olf-folder-icon" }, icon("history")),
         h("td", { class: "dash-cell-name" }, link, ...(folder && v.state.folders[folder] ? [" ", pathChip(v, folder, relPath(v, folder))] : [])),
-        h("td", { class: "dash-cell-date-owner pb-0 d-md-none" }, h("span", { title }, when), h("span", { translate: "no" }, ` — ${owner === "You" ? "Owned by you" : `Owned by ${owner}`}`)),
+        h("td", { class: "dash-cell-date-owner pb-0 d-md-none" }, h("span", { title }, when), h("span", { translate: "no" }, ` — ${owner === "You" ? l10n("olfolders.owned_by_you") : l10n("olfolders.owned_by", { owner })}`)),
         h("td", { class: "dash-cell-owner d-none d-md-table-cell" }, h("span", { translate: "no" }, owner)),
         h("td", { class: "dash-cell-date d-none d-md-table-cell" }, h("span", { title }, when)),
         h("td", { class: "dash-cell-tag pt-0 d-md-none" }),
@@ -173,17 +173,16 @@ function footer(v: View, table: Element) {
   const hidden = total - shown;
   const kids: Node[] = [];
   if (hidden > 0 && !loading) {
-    const more = h("button", { type: "button", class: "btn btn-secondary project-list-load-more-button" }, `Show ${Math.min(hidden, PAGE)} more projects`);
+    const more = h("button", { type: "button", class: "btn btn-secondary project-list-load-more-button" }, l10n("olfolders.show_more_projects", { n: Math.min(hidden, PAGE) }));
     more.onclick = () => v.more();
     kids.push(more);
   }
   // (the folders in the table too: the open one's, or those a search found)
   const folders = v.found ? v.found.folders.length : Object.values(v.state.folders).filter((f) => f.parent === v.current).length;
-  const plural = (n: number, one: string) => `${n} ${one}${n === 1 ? "" : "s"}`;
-  const showing = `Showing ${folders ? `${plural(folders, "folder")} and ` : ""}${shown} out of ${plural(total, "project")}.`;
-  const line = h("p", {}, h("span", { "aria-live": "polite" }, loading ? h("span", { class: "spinner-border", role: "status" }) : "", loading ? "Loading projects…" : showing));
+  const showing = folders ? l10n("olfolders.showing_folders_projects", { folders, shown, total }) : l10n("olfolders.showing_projects", { shown, total });
+  const line = h("p", {}, h("span", { "aria-live": "polite" }, loading ? h("span", { class: "spinner-border", role: "status" }) : "", loading ? l10n("olfolders.loading_projects") : showing));
   if (hidden > 0 && !loading) {
-    const all = h("button", { type: "button", class: "btn btn-link btn-inline-link" }, "Show all projects");
+    const all = h("button", { type: "button", class: "btn btn-link btn-inline-link" }, l10n("olfolders.show_all_projects"));
     all.onclick = () => v.all();
     line.append(" ", all);
   }
@@ -214,7 +213,7 @@ function folderRow(v: View, id: Id, name: string): HTMLElement {
   const when = latest ? ago(latest) : "";
   const tr = h("tr", { class: "olf-folder-row", "data-folder": id, "data-drop": id, draggable: "true" },
     h("td", { class: "dash-cell-checkbox d-none d-md-table-cell olf-folder-icon" }, icon("folder")),
-    h("td", { class: "dash-cell-name" }, link, " ", h("span", { class: "olf-count", title: count === 1 ? "1 project" : `${count} projects` }, `(${count})`),
+    h("td", { class: "dash-cell-name" }, link, " ", h("span", { class: "olf-count", title: l10n("olfolders.n_projects", { n: count }) }, `(${count})`),
       // (a search's result: where it is under the open folder)
       ...(v.found && v.state.folders[id].parent && v.state.folders[id].parent !== v.current ? [pathChip(v, v.state.folders[id].parent!, relPath(v, v.state.folders[id].parent!))] : [])),
     h("td", { class: "dash-cell-date-owner pb-0 d-md-none" }, when),
@@ -223,9 +222,9 @@ function folderRow(v: View, id: Id, name: string): HTMLElement {
     h("td", { class: "dash-cell-date d-none d-md-table-cell" }, when),
     h("td", { class: "dash-cell-tag pt-0 d-md-none" }),
     h("td", { class: "dash-cell-actions" }, h("div", {}, h("div", { class: "d-none d-lg-block" },
-      action("drive_file_rename_outline", "Rename folder", () => v.rename(id)),
-      action("create_new_folder", "New folder inside", () => v.create(id)),
-      action("folder_delete", "Delete folder", () => v.remove(id))))));
+      action("drive_file_rename_outline", l10n("olfolders.rename_folder"), () => v.rename(id)),
+      action("create_new_folder", l10n("olfolders.new_folder_inside"), () => v.create(id)),
+      action("folder_delete", l10n("olfolders.delete_folder"), () => v.remove(id))))));
   tr.ondblclick = (e) => {
     if (!(e.target as Element).closest("a, button")) v.open(id);
   };
@@ -258,7 +257,7 @@ function searchBox(v: View) {
     if (!ours?.classList.contains("olf-search")) {
       const input = h("input", { type: "text", class: "form-control-offset-start form-control olf-search-input", "aria-label": placeholder, autocomplete: "off", spellcheck: "false" });
       const mirror = h("div", { class: "olf-search-mirror", "aria-hidden": "true" });
-      const help = h("button", { type: "button", class: "olf-search-help-btn", title: "Search syntax", "aria-label": "Search syntax" }, icon("help"));
+      const help = h("button", { type: "button", class: "olf-search-help-btn", title: l10n("olfolders.search_syntax"), "aria-label": l10n("olfolders.search_syntax") }, icon("help"));
       ours = h("div", { class: "form-control-wrapper olf-search" }, h("span", { class: "form-control-start-icon" }, icon("search")), input, mirror, help);
       suggestions(v, ours, input, mirror, help);
       theirs.before(ours);
@@ -277,21 +276,21 @@ function placeholderOf(v: View): string {
   const tag = dashboard()?.tags?.map((t) => t.name).find(word);
   const folder = Object.values(v.state.folders).find((f) => f.parent === v.current && word(f.name))?.name;
   const tries = ["@me", `#${tag ?? "tag"}`, ...(folder ? [`in:${folder}`] : []), "after:2w"];
-  const where = v.current ? `Search ${v.state.folders[v.current]?.name ?? "this folder"}` : "Find anything";
-  return `${where}… try ${tries.join("  ")}`;
+  const where = v.current ? l10n("olfolders.search_in", { name: v.state.folders[v.current]?.name ?? l10n("olfolders.this_folder") }) : l10n("olfolders.find_anything");
+  return l10n("olfolders.where_try", { where, tries: tries.join("  ") });
 }
 
 /** The language, each part with examples (taken into the box at a click), the search's help. */
 const SYNTAX: [string, string, string[]][] = [
-  ["words", "project or folder names; typos and skipped letters are fine", ["reserch", "splt lerning"]],
-  ["@name\nowner:", "the owner; @me means you", ["@me", "owner:me"]],
-  ["#tag\ntag:", "an Overleaf tag", ["#thesis"]],
-  ["in:", "in a folder, at any depth; use quotes for names with spaces", ["in:Research", 'in:"Split Learning"']],
-  ["status:", "the project's status", ["status:draft"]],
-  ["after:\nbefore:", "last modified: a date, month or year, today, yesterday, or a time ago such as 7d, 2w, 6m or 1y", ["after:7d", "before:2026-09", "after:yesterday"]],
-  ["is:", "yours or shared with you", ["is:mine", "is:shared"]],
+  ["words", l10n("olfolders.project_or_folder_names"), ["reserch", "splt lerning"]],
+  ["@name\nowner:", l10n("olfolders.owner_me_means_you"), ["@me", "owner:me"]],
+  ["#tag\ntag:", l10n("olfolders.overleaf_tag"), ["#thesis"]],
+  ["in:", l10n("olfolders.folder_at_any_depth"), ["in:Research", 'in:"Split Learning"']],
+  ["status:", l10n("olfolders.project_s_status"), ["status:draft"]],
+  ["after:\nbefore:", l10n("olfolders.last_modified_date_month"), ["after:7d", "before:2026-09", "after:yesterday"]],
+  ["is:", l10n("olfolders.yours_or_shared_with"), ["is:mine", "is:shared"]],
   ["-", "exclude", ["-@me", "-#archive"]],
-  ["a,b", "either one", ["#thesis,paper"]],
+  ["a,b", l10n("olfolders.either_one"), ["#thesis,paper"]],
 ];
 
 /** The search box's suggestions under it (query.ts's suggest), and its keys. */
@@ -326,8 +325,8 @@ function suggestions(v: View, box: HTMLElement, input: HTMLInputElement, mirror:
     return plain.length > typed.length && plain.toLowerCase().startsWith(typed.toLowerCase()) ? plain.slice(typed.length) : "";
   };
   // (the help: the language's parts, their examples; a click on one adds it to the query)
-  const help = h("div", { class: "dropdown-menu show olf-search-help", role: "dialog", "aria-label": "Search syntax" },
-    h("div", { class: "olf-search-help-head" }, "Search syntax", h("small", {}, "Click an example to add it")),
+  const help = h("div", { class: "dropdown-menu show olf-search-help", role: "dialog", "aria-label": l10n("olfolders.search_syntax") },
+    h("div", { class: "olf-search-help-head" }, l10n("olfolders.search_syntax"), h("small", {}, l10n("olfolders.click_example_add"))),
     ...SYNTAX.map(([key, what, examples]) => h("div", { class: "olf-search-help-row" },
       h("code", { class: "olf-search-help-key" }, key),
       h("span", { class: "olf-search-help-what" }, what),
@@ -346,7 +345,7 @@ function suggestions(v: View, box: HTMLElement, input: HTMLInputElement, mirror:
         };
         return b;
       })))),
-    h("div", { class: "olf-search-help-foot" }, h("kbd", {}, "↑"), h("kbd", {}, "↓"), " choose a suggestion · ", h("kbd", {}, "Tab"), " accept it · ", h("kbd", {}, "Esc"), " close, then clear"));
+    h("div", { class: "olf-search-help-foot" }, rich(l10n("olfolders.search_help_keys"))));
   const showHelp = () => {
     close();
     box.append(help);
@@ -364,7 +363,7 @@ function suggestions(v: View, box: HTMLElement, input: HTMLInputElement, mirror:
   const draw = () => {
     if (!listed() || document.activeElement !== input) return void menu.remove();
     hideHelp();
-    const hint = h("button", { type: "button", class: "olf-suggest-hint", tabindex: "-1" }, h("span", {}, "↑↓ choose · Tab accept"), h("span", { class: "olf-suggest-more" }, icon("help"), "Syntax"));
+    const hint = h("button", { type: "button", class: "olf-suggest-hint", tabindex: "-1" }, h("span", {}, l10n("olfolders.suggest_hint")), h("span", { class: "olf-suggest-more" }, icon("help"), l10n("olfolders.syntax")));
     hint.onmousedown = (e) => {
       e.preventDefault();
       showHelp();
@@ -503,7 +502,7 @@ function crumbs(v: View) {
     };
     return a;
   };
-  const items: Node[] = [link(null, "All projects")];
+  const items: Node[] = [link(null, l10n("olfolders.all_projects"))];
   chain.forEach((id, i) => {
     const name = v.state.folders[id].name;
     items.push(icon("chevron_right", "olf-sep"), i === chain.length - 1 ? h("span", { "data-drop": id, translate: "no" }, name) : link(id, name));
@@ -514,7 +513,7 @@ function crumbs(v: View) {
 function newFolderButton(v: View) {
   const dropdown = document.querySelector("#project-list-root .new-project-dropdown");
   if (!dropdown || dropdown.parentElement!.querySelector(":scope > .olf-new-folder")) return;
-  const b = h("button", { type: "button", class: "btn btn-secondary olf-new-folder" }, icon("create_new_folder"), "New folder");
+  const b = h("button", { type: "button", class: "btn btn-secondary olf-new-folder" }, icon("create_new_folder"), l10n("olfolders.new_folder"));
   b.onclick = () => v.create(v.current);
   dropdown.before(b);
 }

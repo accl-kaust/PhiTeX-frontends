@@ -12,7 +12,7 @@ import { invalidStatus, newId, statusesOf, type Status } from "./folders.ts";
 import { colourPicker, COLOURS, dialog, h, icon, menu } from "../dom.ts";
 import { dashboard, type Dashboard } from "./overleaf.ts";
 import type { View } from "./ui.ts";
-
+import { tr } from "../common/viewer/i18n/index.ts";
 const SORT = "phitex:folders:sort";
 /** Sorting the table by status (idea first) or by tag (A to Z), or reversed; null: Overleaf's own order. */
 export type Sort = { by: "status" | "tag"; desc: boolean } | null;
@@ -69,8 +69,8 @@ export const blankCell = () => h("td", { class: "olf-status-cell d-none d-md-tab
 
 function badge(v: View, status: Status | undefined, id: string): HTMLElement {
   const b = status
-    ? h("button", { type: "button", class: "olf-status", style: `--c: ${status.color}`, title: "Change status" }, status.name)
-    : h("button", { type: "button", class: "olf-status olf-status-empty", title: "Set a status" }, icon("add"), "status");
+    ? h("button", { type: "button", class: "olf-status", style: `--c: ${status.color}`, title: tr("olfolders.change_status") }, status.name)
+    : h("button", { type: "button", class: "olf-status olf-status-empty", title: tr("olfolders.set_status") }, icon("add"), "status");
   b.onclick = (e) => {
     e.stopPropagation();
     // (the row selected: every selected project)
@@ -81,10 +81,10 @@ function badge(v: View, status: Status | undefined, id: string): HTMLElement {
         h("span", { class: `olf-status-item${x.id === status?.id ? " current" : ""}`, style: `--c: ${x.color}` }, x.name),
         () => v.setStatus(ids, x.id),
       ]),
-      ["No status", status ? () => v.setStatus(ids, null) : null],
+      [tr("olfolders.no_status"), status ? () => v.setStatus(ids, null) : null],
       "-",
-      [h("span", { class: "olf-sort-item" }, icon("add"), "New status…"), () => newStatus(v, ids)],
-      [h("span", { class: "olf-sort-item" }, icon("tune"), "Manage statuses…"), () => manageStatuses(v)],
+      [h("span", { class: "olf-sort-item" }, icon("add"), tr("olfolders.new_status")), () => newStatus(v, ids)],
+      [h("span", { class: "olf-sort-item" }, icon("tune"), tr("olfolders.manage_statuses")), () => manageStatuses(v)],
     ]);
   };
   return b;
@@ -100,7 +100,7 @@ async function askStatus(v: View, title: string, ok: string, initial: { name: st
 /** A new status; given to `ids` too (made from their badge). */
 async function newStatus(v: View, ids: string[]) {
   const used = new Set(statusesOf(v.state).map((x) => x.color.toLowerCase()));
-  const got = await askStatus(v, "New status", "Create", { name: "", color: COLOURS.find((c) => !used.has(c.toLowerCase())) ?? COLOURS[0] });
+  const got = await askStatus(v, tr("olfolders.new_status_2"), tr("olfolders.create"), { name: "", color: COLOURS.find((c) => !used.has(c.toLowerCase())) ?? COLOURS[0] });
   if (!got) return;
   const id = newId();
   void v.change({ op: "addStatus", status: { id, ...got } }, { op: "status", projects: ids, status: id });
@@ -122,30 +122,30 @@ function manageStatuses(v: View) {
       };
       const n = counts.get(x.id) ?? 0;
       return h("li", {},
-        button("arrow_upward", "Move up", () => void v.change({ op: "moveStatus", id: x.id, to: i - 1 }).then(draw), i === 0),
-        button("arrow_downward", "Move down", () => void v.change({ op: "moveStatus", id: x.id, to: i + 1 }).then(draw), i === all.length - 1),
+        button("arrow_upward", tr("olfolders.move_up"), () => void v.change({ op: "moveStatus", id: x.id, to: i - 1 }).then(draw), i === 0),
+        button("arrow_downward", tr("olfolders.move_down"), () => void v.change({ op: "moveStatus", id: x.id, to: i + 1 }).then(draw), i === all.length - 1),
         h("span", { class: "olf-status-item olf-status-name", style: `--c: ${x.color}` }, x.name, h("span", { class: "olf-count" }, ` (${n})`)),
-        button("edit", "Rename or recolour", async () => {
-          const got = await askStatus(v, "Edit status", "Save", x, x.id);
+        button("edit", tr("olfolders.rename_or_recolour"), async () => {
+          const got = await askStatus(v, tr("olfolders.edit_status"), tr("olfolders.save"), x, x.id);
           if (got) await v.change({ op: "editStatus", id: x.id, ...got });
           draw();
         }),
-        button("delete", "Delete", async () => {
-          const text = n ? `${n} project${n > 1 ? "s" : ""} with this status will have no status.` : "No project has this status.";
-          if ((await dialog({ title: `Delete status "${x.name}"?`, text, ok: "Delete", danger: true })) !== null) await v.change({ op: "removeStatus", id: x.id });
+        button("delete", tr("olfolders.delete_2"), async () => {
+          const text = n ? tr("olfolders.n_projects_no_status", { n }) : tr("olfolders.no_project_has_this");
+          if ((await dialog({ title: tr("olfolders.delete_status", { name: x.name }), text, ok: tr("olfolders.delete_2"), danger: true })) !== null) await v.change({ op: "removeStatus", id: x.id });
           draw();
         }));
     }));
   };
   draw();
-  const add = h("button", { type: "button", class: "btn btn-secondary olf-new-status" }, icon("add"), "New status");
+  const add = h("button", { type: "button", class: "btn btn-secondary olf-new-status" }, icon("add"), tr("olfolders.new_status_2"));
   add.onclick = async () => {
     const used = new Set(statusesOf(v.state).map((x) => x.color.toLowerCase()));
-    const got = await askStatus(v, "New status", "Create", { name: "", color: COLOURS.find((c) => !used.has(c.toLowerCase())) ?? COLOURS[0] });
+    const got = await askStatus(v, tr("olfolders.new_status_2"), tr("olfolders.create"), { name: "", color: COLOURS.find((c) => !used.has(c.toLowerCase())) ?? COLOURS[0] });
     if (got) await v.change({ op: "addStatus", status: { id: newId(), ...got } });
     draw();
   };
-  dialog({ title: "Statuses", text: "The table sorts by status in this order.", extra: h("div", {}, list, add), ok: "Done", cancel: false });
+  dialog({ title: tr("olfolders.statuses"), text: tr("olfolders.table_sorts_by_status"), extra: h("div", {}, list, add), ok: tr("olfolders.done"), cancel: false });
 }
 
 /**
@@ -158,7 +158,7 @@ export function statusHeader(v: View) {
   if (!owner) return;
   let th = owner.parentElement!.querySelector<HTMLElement>(":scope > th.olf-status-col");
   if (!th) {
-    th = h("th", { class: "olf-status-col d-none d-md-table-cell", "aria-label": "Status" });
+    th = h("th", { class: "olf-status-col d-none d-md-table-cell", "aria-label": tr("olfolders.status") });
     owner.before(th);
   }
   const key = JSON.stringify(v.sort);
@@ -166,12 +166,12 @@ export function statusHeader(v: View) {
   th.dataset.sort = key;
   th.setAttribute("aria-sort", !v.sort ? "none" : v.sort.desc ? "descending" : "ascending");
   const arrow = (desc: boolean) => icon(desc ? "arrow_downward_alt" : "arrow_upward_alt");
-  const b = h("button", { type: "button", class: "table-header-sort-btn d-none d-md-inline-block", "aria-label": "Sort by status or tag" },
-    h("span", {}, "Status"), ...(v.sort?.by === "tag" ? [h("span", { class: "olf-sort-by" }, "by tag")] : []), ...(v.sort ? [arrow(v.sort.desc)] : []));
+  const b = h("button", { type: "button", class: "table-header-sort-btn d-none d-md-inline-block", "aria-label": tr("olfolders.sort_by_status_or") },
+    h("span", {}, tr("olfolders.status")), ...(v.sort?.by === "tag" ? [h("span", { class: "olf-sort-by" }, tr("olfolders.by_tag"))] : []), ...(v.sort ? [arrow(v.sort.desc)] : []));
   // (an item for the sort in use: the other way round)
   const item = (by: "status" | "tag", label: string): [Node, () => void] =>
     [h("span", { class: "olf-sort-item" }, label, v.sort?.by === by ? arrow(!v.sort.desc) : ""), () => v.sortBy(by)];
-  b.onclick = () => menu(b, [item("status", "Sort by status"), item("tag", "Sort by tag"), ["Overleaf's order", v.sort ? () => v.sortBy(null) : null]]);
+  b.onclick = () => menu(b, [item("status", tr("olfolders.sort_by_status")), item("tag", tr("olfolders.sort_by_tag")), [tr("olfolders.overleaf_s_order"), v.sort ? () => v.sortBy(null) : null]]);
   th.replaceChildren(b);
 }
 

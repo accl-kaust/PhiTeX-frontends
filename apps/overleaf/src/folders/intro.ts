@@ -6,7 +6,8 @@
 // one acceptance with ⚡ Instant's, asked only if not given yet).
 
 import { callout, calloutStyle } from "../callout.ts";
-import { h, icon } from "../dom.ts";
+import { h, icon, rich } from "../dom.ts";
+import { tr } from "../common/viewer/i18n/index.ts";
 import { AGREE, asIs } from "../terms.ts";
 import { PROJECT_NAME } from "./project.ts";
 import type { View } from "./ui.ts";
@@ -29,21 +30,21 @@ export function folderTip(v: View, never: () => void): void {
   if (!anchor || busy() || !anchor.offsetParent) return;
   tipDone = true;
   addStyle();
-  const yes = h("button", { type: "button", class: "btn btn-primary btn-sm" }, icon("create_new_folder"), " New folder");
-  const no = h("button", { type: "button", class: "btn btn-secondary btn-sm" }, "Not now");
-  const off = h("button", { type: "button", class: "btn btn-link btn-sm phitex-callout-never" }, "Don't show again");
+  const yes = h("button", { type: "button", class: "btn btn-primary btn-sm" }, icon("create_new_folder"), ` ${tr("olfolders.new_folder")}`);
+  const no = h("button", { type: "button", class: "btn btn-secondary btn-sm" }, tr("overleaf.not_now"));
+  const off = h("button", { type: "button", class: "btn btn-link btn-sm phitex-callout-never" }, tr("overleaf.don_t_show_again"));
   const c = callout({
     id: TIP,
-    label: "Try folders",
+    label: tr("olfolders.try_folders"),
     anchor,
     shiny: true,
     width: 340,
     dismissOnOutside: true,
-    header: [h("span", { class: "phitex-callout-icon", "aria-hidden": "true" }, icon("folder")), "New: folders for your projects"],
+    header: [h("span", { class: "phitex-callout-icon", "aria-hidden": "true" }, icon("folder")), tr("olfolders.tip_title")],
     body: [
-      "Sort your projects into ", h("b", {}, "nested folders"), ". Drag a project onto a folder to move it. Your folders appear in every browser you sign in on.",
+      rich(tr("olfolders.tip_body")),
       h("div", { class: "phitex-callout-demo phitex-folders-demo", "aria-hidden": "true" }, ...dropping()),
-      h("div", { class: "small phitex-callout-muted", style: "margin-top:6px" }, "From PhiTeX Instant, an unofficial browser extension. Not an Overleaf feature."),
+      h("div", { class: "small phitex-callout-muted", style: "margin-top:6px" }, tr("olfolders.tip_from_phitex")),
     ],
     actions: [off, no, yes],
   });
@@ -76,25 +77,25 @@ export function searchTip(v: View, seen: () => void): void {
   searchAt = Infinity;
   seen();
   addStyle();
-  const yes = h("button", { type: "button", class: "btn btn-primary btn-sm" }, icon("search"), " Try it");
-  const no = h("button", { type: "button", class: "btn btn-secondary btn-sm" }, "Got it");
+  const yes = h("button", { type: "button", class: "btn btn-primary btn-sm" }, icon("search"), ` ${tr("olfolders.try_it")}`);
+  const no = h("button", { type: "button", class: "btn btn-secondary btn-sm" }, tr("overleaf.got_it"));
   const key = (k: string, what: string) => h("li", {}, h("code", {}, k), " ", what);
   const c = callout({
     id: SEARCH_TIP,
-    label: "Search your projects",
+    label: tr("olfolders.search_your_projects"),
     anchor,
     arrowAt: 40,
     shiny: true,
     pulse: null,
     width: 340,
     dismissOnOutside: true,
-    header: [h("span", { class: "phitex-callout-icon", "aria-hidden": "true" }, icon("search")), "Search that tolerates typos"],
+    header: [h("span", { class: "phitex-callout-icon", "aria-hidden": "true" }, icon("search")), tr("olfolders.search_tip_title")],
     body: [
-      "Typos are fine, and folder names are searched too. Narrow your search with filters, which are suggested as you type:",
+      tr("olfolders.search_tip_body"),
       h("div", { class: "phitex-callout-demo", "aria-hidden": "true" },
         h("div", { class: "phitex-search-box" }, icon("search"), h("span", { class: "phitex-callout-typed", style: "--n: 12" }, "reserch @moh")),
         h("div", { class: "phitex-search-hit" }, icon("folder"), h("mark", {}, "Research"), h("span", { class: "phitex-search-owner" }, "Mohamed B."))),
-      h("ul", { class: "phitex-search-keys" }, key("@name", "owner"), key("#tag", "tag"), key("in:folder", "under a folder"), key("after:7d", "modified since"), key("status:", "status"), key("-#tag", "not")),
+      h("ul", { class: "phitex-search-keys" }, key("@name", tr("olfolders.key_owner")), key("#tag", tr("olfolders.key_tag")), key("in:folder", tr("olfolders.key_under_folder")), key("after:7d", tr("olfolders.key_modified_since")), key("status:", tr("olfolders.key_status")), key("-#tag", tr("olfolders.key_not"))),
     ],
     actions: [no, yes],
   });
@@ -127,35 +128,32 @@ export function folderConsent(terms: Terms, exists = false): Promise<boolean> {
   addStyle();
   return new Promise((done) => {
     const check = h("input", { class: "form-check-input", type: "checkbox", id: `${CONSENT}-check` });
-    const ok = h("button", { type: "button", class: "btn btn-primary" }, ...(exists ? ["Accept"] : ["Create ", h("code", {}, PROJECT_NAME)]));
+    const ok = h("button", { type: "button", class: "btn btn-primary" }, ...(exists ? [tr("olfolders.accept")] : [rich(tr("olfolders.create_project", { project: PROJECT_NAME }))]));
     if (!terms.accepted) ok.setAttribute("disabled", "");
-    const cancel = h("button", { type: "button", class: "btn btn-secondary" }, "Cancel");
-    const file = (s: string) => h("code", {}, s);
+    const cancel = h("button", { type: "button", class: "btn btn-secondary" }, tr("olfolders.cancel"));
     const license = h("p", { class: "small text-muted mb-0" });
     license.replaceChildren(asIs(terms.license));
     const modal = h("div", { class: "modal fade show d-block project-list-modal", role: "dialog", "aria-modal": "true", "aria-labelledby": `${CONSENT}-title`, tabindex: "-1" },
       h("div", { class: "modal-dialog modal-dialog-centered modal-lg" }, h("div", { class: "modal-content" },
-        h("div", { class: "modal-header phitex-folders-head" }, h("h4", { class: "modal-title", id: `${CONSENT}-title` }, icon("folder"), exists ? " Folders: accept the terms again" : " Folders are stored in a project of your own")),
+        h("div", { class: "modal-header phitex-folders-head" }, h("h4", { class: "modal-title", id: `${CONSENT}-title` }, icon("folder"), ` ${exists ? tr("olfolders.consent_title_again") : tr("olfolders.consent_title")}`)),
         exists
           ? h("div", { class: "modal-body" },
-              h("p", {}, "You withdrew your acceptance of ", h("b", {}, "PhiTeX Instant"), "'s terms. Your folders are still saved in ", file(PROJECT_NAME), ". To change them, accept the terms again."),
-              h("p", { class: "small text-muted" }, "Folders are part of ", h("b", {}, "PhiTeX Instant"), ", an unofficial, experimental browser extension, not made, endorsed or supported by Overleaf."),
+              h("p", {}, rich(tr("olfolders.consent_withdrawn", { project: PROJECT_NAME }))),
+              h("p", { class: "small text-muted" }, rich(tr("olfolders.consent_part_of"))),
               license,
               h("div", { class: "form-check" }, check, h("label", { class: "form-check-label", for: `${CONSENT}-check` }, AGREE)))
           : h("div", { class: "modal-body" },
           stage(),
-          h("p", {}, "To keep your folders, ", h("b", {}, "one project is created in your Overleaf account: "), file(PROJECT_NAME), ". It holds ",
-            file("data/folders.json"), ", which records your folder names, how they are nested, which projects are in each folder, and project statuses. ",
-            "None of your project files or text are copied into it."),
+          h("p", {}, rich(tr("olfolders.consent_one_project", { project: PROJECT_NAME }))),
           h("ul", { class: "phitex-folders-points" },
-            h("li", {}, icon("devices"), h("span", {}, h("b", {}, "Available everywhere: "), "every browser you sign in to Overleaf on shows the same folders.")),
-            h("li", {}, icon("history"), h("span", {}, h("b", {}, "Every change is saved as a version "), "in the project's History, so you can restore an older one.")),
-            h("li", {}, icon("visibility"), h("span", {}, h("b", {}, "It appears in your project list like any other project. "), "Its ", file("main.tex"), " explains what it is to anyone who opens it. You can hide it in the extension's settings. To remove everything, delete the project.")),
-            h("li", {}, icon("lock"), h("span", {}, h("b", {}, "Stays on overleaf.com: "), "folders are read and saved through Overleaf's own requests and are not sent anywhere else."))),
+            h("li", {}, icon("devices"), h("span", {}, rich(tr("olfolders.point_everywhere")))),
+            h("li", {}, icon("history"), h("span", {}, rich(tr("olfolders.point_versions")))),
+            h("li", {}, icon("visibility"), h("span", {}, rich(tr("olfolders.point_visible")))),
+            h("li", {}, icon("lock"), h("span", {}, rich(tr("olfolders.point_stays"))))),
           ...(terms.accepted
-            ? [h("p", { class: "small text-muted mb-0" }, "Folders are part of ", h("b", {}, "PhiTeX Instant"), ". You accepted its terms: it is unofficial, experimental and provided as is.")]
+            ? [h("p", { class: "small text-muted mb-0" }, rich(tr("olfolders.consent_accepted")))]
             : [
-                h("p", { class: "small text-muted" }, "Folders are part of ", h("b", {}, "PhiTeX Instant"), ", an unofficial, experimental browser extension, not made, endorsed or supported by Overleaf."),
+                h("p", { class: "small text-muted" }, rich(tr("olfolders.consent_part_of"))),
                 license,
                 h("div", { class: "form-check" }, check, h("label", { class: "form-check-label", for: `${CONSENT}-check` }, AGREE)),
               ])),

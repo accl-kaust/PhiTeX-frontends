@@ -6,11 +6,13 @@
 // the draft saying to paste it.
 
 /** Where reports go: the project's issues (the bug form, .github/ISSUE_TEMPLATE/crash.yml) and its mail. */
+
+import { tr } from "./common/viewer/i18n/index.ts";
 export const ISSUES = "https://github.com/accl-kaust/PhiTeX/issues/new";
 export const MAIL = "flinner@nand.sh";
 /** The longest link drafted with the debug info in it; past it, the clipboard (GitHub refuses URLs over ~8 KB, mail apps cut far shorter). */
 const MAX_ISSUE_URL = 7000, MAX_MAILTO = 1800;
-const PASTE = "(The debug info is on your clipboard. Please paste it here.)";
+const PASTE = tr("report.debug_info_on_your");
 
 /** The two drafts for `info` (the debug info), and whether each needs it pasted from the clipboard. */
 export function reportLinks(info: string, title = "Overleaf: PhiTeX Instant problem"): { issue: string; mail: string; issuePaste: boolean; mailPaste: boolean } {
@@ -35,16 +37,16 @@ export function reportRow(info: () => Promise<string>, title?: string): HTMLElem
   const issue = document.createElement("a"), mail = document.createElement("a"), note = document.createElement("div");
   issue.className = "phx-report-issue";
   mail.className = "phx-report-mail";
-  issue.textContent = "GitHub issue";
-  mail.textContent = "Email";
+  issue.textContent = tr("report.github_issue");
+  mail.textContent = tr("report.email");
   // (in the panel's colours, light or dark: its text's, underlined)
   for (const a of [issue, mail]) a.style.cssText = "color:inherit;text-decoration:underline;cursor:pointer;font-weight:600";
   issue.target = "_blank";
   issue.rel = "noopener";
   note.className = "phx-report-note";
   note.style.opacity = ".75";
-  note.textContent = "Both open a draft with the debug info so you can review it first. Nothing is sent until you send it.";
-  row.append("Report this: ", issue, " · ", mail, note);
+  note.textContent = tr("report.both_open_draft_with");
+  row.append(tr("report.report_this"), issue, " · ", mail, note);
   const fill = async () => {
     const l = reportLinks(await info(), title);
     issue.href = l.issue;
@@ -58,7 +60,7 @@ export function reportRow(info: () => Promise<string>, title?: string): HTMLElem
     const { l, text } = await fill();
     if (which === "issue" ? l.issuePaste : l.mailPaste) {
       await navigator.clipboard.writeText(text).catch(() => undefined);
-      note.textContent = "The debug info is too long for a link, so it was copied to your clipboard. Paste it into the draft.";
+      note.textContent = tr("report.debug_info_too_long");
     }
     window.open(which === "issue" ? l.issue : l.mail, "_blank", "noopener");
   };

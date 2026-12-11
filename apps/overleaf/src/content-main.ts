@@ -29,7 +29,7 @@ import { h, html, rich } from "./dom.ts";
 import { filesAt, type Fetched, type PageFetch, type Version } from "./history.ts";
 import { Compare, gate } from "./common/viewer/compare.ts";
 import { fileStem, jobOf } from "./common/viewer/filename.ts";
-import { SUPPORT, unseen, type News } from "./news.ts";
+import { SUPPORT, said, unseen, type News } from "./news.ts";
 import { isNewFor, newsNow, onScreen, tipsNow } from "./onboarding.ts";
 import { Panel, type PanelPrefs, type Prefs, type SettingRow, type SettingsGroup, type ViewPrefs, type ViewState } from "./common/viewer/panel.ts";
 import { resetAll, usable } from "./settings.ts";
@@ -40,7 +40,7 @@ import { StripPages } from "./common/strippages.ts";
 import { reportRow } from "./report.ts";
 import { machineLine } from "./common/viewer/machine.ts";
 import { withMarks, type Mark } from "./marks.ts";
-
+import { dir, lang, localize, tr } from "./common/viewer/i18n/index.ts";
 /** The panel's preferences, in the extension's own storage (not the page's). */
 const prefs: Prefs = {
   load: async () => ((await chrome.storage.local.get("panel")).panel as Partial<PanelPrefs>) ?? {},
@@ -140,9 +140,9 @@ function testFailure(): string | undefined {
  */
 const boot = {
   /** The step under way, as the card says it ("Downloading the project from Overleaf… (3.1 MB of 12 MB)"). */
-  stage: "Starting",
+  stage: tr("overleaf.starting"),
   /** The step's head ("Downloading the project from Overleaf…"): the status text, before a build. */
-  head: "Starting…",
+  head: tr("overleaf.starting_2"),
   /** When this script started, on the page's clock. */
   t0: performance.now(),
   /** Each step's head, when it began, and how far it got (counts and sizes only: no file names). */
@@ -168,7 +168,7 @@ const bootTold = (): BootTold => {
 };
 /** The detached tab's: the editor tab's start, taken as this tab's. */
 function bootHeard(b: BootTold): void {
-  Object.assign(boot, b.boot, { t0: b.at - performance.timeOrigin, whose: "the editor tab" });
+  Object.assign(boot, b.boot, { t0: b.at - performance.timeOrigin, whose: tr("overleaf.editor_tab") });
   bootShown();
 }
 /** The status's own drawing, once docked (dockInOverleaf's mirrorStatus): the build's, when the start has built. */
@@ -181,10 +181,10 @@ let printInstant = () => {};
  * the debug info.
  */
 function reading(panel: Panel, r: Parameters<Panel["reading"]>[0], named = false): void {
-  const far = [r.detail, r.total ? `${r.done ?? 0} of ${r.total}` : ""].filter(Boolean).join(", ");
+  const far = [r.detail, r.total ? tr("overleaf.step_of", { i: r.done ?? 0, n: r.total }) : ""].filter(Boolean).join(", ");
   boot.stage = far ? `${r.h} (${far})` : r.h;
   boot.head = r.h;
-  const safe = [named ? "" : r.detail, r.total ? `${r.done ?? 0} of ${r.total}` : ""].filter(Boolean).join(", ");
+  const safe = [named ? "" : r.detail, r.total ? tr("overleaf.step_of", { i: r.done ?? 0, n: r.total }) : ""].filter(Boolean).join(", ");
   const last = boot.steps.at(-1);
   if (last?.h === r.h) last.far = safe;
   else (boot.steps.push({ h: r.h, t: performance.now() - boot.t0, far: safe }), bootTrace?.(`start: ${r.h}`, safe ? { far: safe } : undefined));
@@ -201,7 +201,7 @@ function bootFailed(e: unknown): string {
   boot.errors.push(`${last ? `${last.h.replace(/…/, "")}${last.far ? ` (${last.far})` : ""}` : "Starting"} failed: ${msg}`);
   bootTrace?.("start: failed", { error: boot.errors.at(-1) });
   boot.stage = why;
-  boot.head = "Couldn't start";
+  boot.head = tr("overleaf.couldn_t_start");
   boot.failed = true;
   bootShown();
   return why;
@@ -216,12 +216,12 @@ function bootShown(): void {
   bootOut?.(bootTold());
   if (boot.built) return statusAgain();
   const b = document.getElementById("phitex-logs");
-  if (b) b.title = `PhiTeX diagnostics · ${boot.stage}`;
+  if (b) b.title = tr("overleaf.phitex_diagnostics", { stage: boot.stage });
   const st = document.getElementById("phitex-status");
   if (st) {
     st.querySelector(".phitex-st-text")!.textContent = boot.head;
-    st.querySelector(".phitex-st-more")!.textContent = "· debug info";
-    st.title = `${boot.stage}. Click for details and debug info (PhiTeX)`;
+    st.querySelector(".phitex-st-more")!.textContent = tr("overleaf.debug_info");
+    st.title = tr("overleaf.click_for_details_debug", { stage: boot.stage });
     st.classList.toggle("err", boot.failed);
   }
 }
@@ -396,7 +396,7 @@ async function editorTree(ms = 10_000): Promise<TreeFolder | null> {
 class NotHanded extends Error {
   readonly status: number;
   constructor(status: number) {
-    super(status ? `Project download failed: ${status}` : "Project download failed: no response");
+    super(status ? tr("overleaf.project_download_failed", { status }) : tr("overleaf.project_download_failed_no"));
     this.status = status;
   }
   /** In plain words, for the card. */
@@ -404,7 +404,7 @@ class NotHanded extends Error {
     return notHandedWords(this.status);
   }
 }
-const notHandedWords = (status: number) => (status ? `Overleaf didn't send the project this time (status ${status}).` : "Overleaf didn't respond this time.");
+const notHandedWords = (status: number) => (status ? tr("overleaf.overleaf_didn_t_send", { status }) : tr("overleaf.overleaf_didn_t_respond"));
 
 const sizeWords = (n: number) => (n < 1048576 ? `${Math.max(1, Math.round(n / 1024))} KB` : `${(n / 1048576).toFixed(n < 10 * 1048576 ? 1 : 0)} MB`);
 
@@ -419,9 +419,10 @@ async function binariesNow(now: Record<string, string>): Promise<void> {
 function saidRead(panel: Panel, t: number, files: Record<string, string>, nb: number, bytes: number, sizes: number[], via: string): void {
   const nf = Object.keys(files).length;
   boot.read = { ...boot.read, files: nf, binaries: nb, bytes, largest: [...sizes].sort((a, b) => b - a).slice(0, 3), via };
-  const others = nb === 1 ? "1 figure or other file" : `${nb} figures and other files`;
-  reading(panel, { h: "Project read. Checking packages…", detail: `${nf} ${nf === 1 ? "file" : "files"}, ${others}` });
-  panel.files(Object.keys(files), [], `${nb ? `and ${others} ` : ""}in ${((performance.now() - t) / 1000).toFixed(1)} s`);
+  const others = tr("overleaf.n_figures_other_files", { n: nb });
+  reading(panel, { h: tr("overleaf.project_read_checking_packages"), detail: tr("overleaf.n_files_others", { n: nf, others }) });
+  const s = ((performance.now() - t) / 1000).toFixed(1);
+  panel.files(Object.keys(files), [], nb ? tr("overleaf.and_others_in_s", { others, s }) : tr("overleaf.in_s", { s }));
 }
 
 /** The whole project, file by file (projectfiles.ts): the texts returned, the binary files given to the core as they come. */
@@ -433,7 +434,7 @@ async function byFiles(panel: Panel, tree: TreeFolder, t: number): Promise<Recor
     tree,
     kept: keptBinaries!,
     give: (p, b, hash) => giveBinary?.(p, b, hash) ?? Promise.resolve(),
-    progress: (done, total, bytes) => reading(panel, { h: "Downloading the project from Overleaf…", detail: bytes ? sizeWords(bytes) : undefined, done, total }),
+    progress: (done, total, bytes) => reading(panel, { h: tr("overleaf.downloading_project_from_overleaf"), detail: bytes ? sizeWords(bytes) : undefined, done, total }),
     failed: (status) => new NotHanded(status),
   });
   devMark(`read: ${r.fetched} fetched, ${r.kept} kept, ${r.bytes} bytes`);
@@ -468,19 +469,19 @@ async function byZip(panel: Panel, t: number, why: string): Promise<Record<strin
       if (done) break;
       parts.push(value);
       got += value.length;
-      reading(panel, { h: "Downloading the project from Overleaf…", detail: size ? `as a ZIP, ${mb(got)} of ${mb(size)}` : `as a ZIP, ${mb(got)}`, pct: size ? Math.min(100, Math.round((100 * got) / size)) : undefined });
+      reading(panel, { h: tr("overleaf.downloading_project_from_overleaf"), detail: size ? tr("overleaf.as_zip", { got: mb(got), size: mb(size) }) : tr("overleaf.as_zip_2", { size: mb(got) }), pct: size ? Math.min(100, Math.round((100 * got) / size)) : undefined });
     }
     own = new Uint8Array(got);
     let at = 0;
     for (const p of parts) (own.set(p, at), (at += p.length));
   } else {
-    if (size) reading(panel, { h: "Downloading the project from Overleaf…", detail: `as a ZIP, ${mb(size)}` });
+    if (size) reading(panel, { h: tr("overleaf.downloading_project_from_overleaf"), detail: tr("overleaf.as_zip_2", { size: mb(size) }) });
     // (pageFetch's answer: this script's own bytes, a copy of its own)
     own = new Uint8Array(await z.arrayBuffer());
   }
   const zbuf = own.buffer as ArrayBuffer;
   devMark(`zip ${zbuf.byteLength} bytes`);
-  const { files: zipped, binaries: bin, skipped } = await readZip(zbuf, (name, k, n) => reading(panel, { h: "Unpacking the project…", detail: name, done: k + 1, total: n }, true));
+  const { files: zipped, binaries: bin, skipped } = await readZip(zbuf, (name, k, n) => reading(panel, { h: tr("overleaf.unpacking_project"), detail: name, done: k + 1, total: n }, true));
   devMark(`unzipped ${Object.keys(zipped).length} files`);
   // (an entry that can't be read: skipped, named once, the rest read; entries.ts)
   const skippedSaid = skippedLine(skipped);
@@ -496,7 +497,7 @@ async function byZip(panel: Panel, t: number, why: string): Promise<Record<strin
     await Promise.all(
       all.map(async ([p, b]) => {
         await giveBinary!(p, b);
-        reading(panel, { h: "Loading figures into the engine…", detail: p, done: ++given, total: all.length }, true);
+        reading(panel, { h: tr("overleaf.loading_figures_into_engine"), detail: p, done: ++given, total: all.length }, true);
       }),
     );
   }
@@ -509,7 +510,7 @@ async function fetchDocs(panel: Panel, only?: (path: string) => boolean): Promis
   const t = performance.now();
   const files: Record<string, string> = {};
   if (!only) {
-    reading(panel, { h: "Downloading the project from Overleaf…" });
+    reading(panel, { h: tr("overleaf.downloading_project_from_overleaf") });
     // (file by file, as the editor reads them: its tree, each doc by its id, each binary file by its hash,
     // several at once, those this browser keeps not fetched; the ZIP only when that way is not there)
     const tree = await editorTree();
@@ -581,7 +582,7 @@ class OverleafHost implements EditorHost {
 
 /** Whether the extension was reloaded or updated under this tab (its content script then cut off). */
 const contextGone = () => !chrome.runtime?.id;
-const GONE = "PhiTeX Instant was updated or reloaded. Reload this tab to keep using it";
+const GONE = tr("overleaf.phitex_instant_was_updated");
 /**
  * The tab's engine: an extension page in a hidden iframe of this tab
  * (engine.html, engine.ts), its core a worker there, and a MessagePort to
@@ -630,12 +631,12 @@ class FrameTransport implements CoreTransport {
       };
     });
     // (the frame gone (its process crashed, the page reloaded under it): what waits answered, and what comes after)
-    this.port.addEventListener("close", () => this.lost("the engine's frame crashed or was removed"));
-    this.port.onmessageerror = () => this.lost("a message from the engine couldn't be read");
+    this.port.addEventListener("close", () => this.lost(tr("overleaf.engine_s_frame_crashed")));
+    this.port.onmessageerror = () => this.lost(tr("overleaf.message_from_engine_couldn"));
     frame.contentWindow!.postMessage({ src: "phitex-engine", test }, new URL(chrome.runtime.getURL("")).origin, [ch.port2]);
     // (its page loaded: its script answers, the engine started or why not. A page whose script
     // never runs (the browser blocking the extension's frame) can't answer: said as this step)
-    wait("waiting for the engine to respond");
+    wait(tr("overleaf.waiting_for_engine_respond"));
     await started;
     // (the project: the core keeps the document's records under it)
     this.port.postMessage({ id: 0, op: "hello", project: project() });
@@ -700,7 +701,7 @@ class FrameTransport implements CoreTransport {
   }
 }
 
-const ZOOMS: [string, string][] = [["fit", "Fit width"], ["page", "Fit page"], ["0.75", "75%"], ["1", "100%"], ["1.5", "150%"], ["2", "200%"]];
+const ZOOMS: [string, string][] = [["fit", tr("overleaf.fit_width")], ["page", tr("overleaf.fit_page")], ["0.75", "75%"], ["1", "100%"], ["1.5", "150%"], ["2", "200%"]];
 
 /**
  * The editor tab's session up: its project read and its main file opened.
@@ -710,7 +711,7 @@ const ZOOMS: [string, string][] = [["fit", "Fit width"], ["page", "Fit page"], [
 let upNow: () => void = () => {};
 let upFailed: (e: Error) => void = () => {};
 let isUp = false;
-const sessionUp = new Promise<void>((ok, no) => ((upNow = () => ((isUp = true), ok())), (upFailed = (e) => no(new Error(`the preview didn't start: ${e.message}`)))));
+const sessionUp = new Promise<void>((ok, no) => ((upNow = () => ((isUp = true), ok())), (upFailed = (e) => no(new Error(tr("overleaf.preview_didn_t_start", { error: e.message }))))));
 sessionUp.catch(() => undefined);
 /**
  * The editor tab's project read and its main file known, the core's open of
@@ -720,14 +721,14 @@ sessionUp.catch(() => undefined);
  */
 let readNow: () => void = () => {};
 let readFailed: (e: Error) => void = () => {};
-const projectRead = new Promise<void>((ok, no) => ((readNow = ok), (readFailed = (e) => no(new Error(`the preview didn't start: ${e.message}`)))));
+const projectRead = new Promise<void>((ok, no) => ((readNow = ok), (readFailed = (e) => no(new Error(tr("overleaf.preview_didn_t_start", { error: e.message }))))));
 projectRead.catch(() => undefined);
 
 /** Changes' Diff (compare.ts's runner): the real one set once the session is up (the toolbar comes first): a diff asked before waits for it. */
 let diffImpl: ChangesRunner | undefined;
 const diffRunner: ChangesRunner = {
   start: async (p, look, hide, say, count) => {
-    if (!isUp) say("Waiting for the preview to start…");
+    if (!isUp) say(tr("overleaf.waiting_for_preview_start"));
     await sessionUp;
     return diffImpl!.start(p, look, hide, say, count);
   },
@@ -969,9 +970,9 @@ function dockInOverleaf(panel: Panel): Dock {
     carded = true;
     return new Promise((done) => {
       const check = h("input", { class: "form-check-input", type: "checkbox", id: "phitex-consent-check" }) as HTMLInputElement;
-      const never = h("button", { type: "button", class: "btn btn-link btn-sm phitex-callout-never", "data-c": "never" }, "Don't show again");
-      const no = h("button", { type: "button", class: "btn btn-secondary btn-sm", "data-c": "no" }, "Not now");
-      const yes = h("button", { type: "button", class: "btn btn-primary btn-sm", "data-c": "yes", disabled: "" }, "Enable ⚡ Instant") as HTMLButtonElement;
+      const never = h("button", { type: "button", class: "btn btn-link btn-sm phitex-callout-never", "data-c": "never" }, tr("overleaf.don_t_show_again"));
+      const no = h("button", { type: "button", class: "btn btn-secondary btn-sm", "data-c": "no" }, tr("overleaf.not_now"));
+      const yes = h("button", { type: "button", class: "btn btn-primary btn-sm", "data-c": "yes", disabled: "" }, tr("overleaf.enable_instant")) as HTMLButtonElement;
       let settled = false;
       const finish = (ok: boolean) => {
         if (settled) return;
@@ -987,19 +988,17 @@ function dockInOverleaf(panel: Panel): Dock {
       welcomeDone = finish;
       const box = callout({
         id: "phitex-tip",
-        label: "⚡ Instant: an unofficial extension",
+        label: tr("overleaf.instant_unofficial_extension"),
         anchor: label,
         within: paneEl(),
         width: 380,
         shiny: !asked,
-        header: [h("span", { class: "phitex-callout-icon", "aria-hidden": "true" }, "⚡"), "Instant: an unofficial extension"],
+        header: [h("span", { class: "phitex-callout-icon", "aria-hidden": "true" }, "⚡"), tr("overleaf.instant_unofficial_extension_2")],
         body: [
-          html`<div id="phitex-consent">No more Recompile: PhiTeX repaints this page <b>as you type</b>, in milliseconds, right in your browser.
+          html`<div id="phitex-consent">${rich(tr("overleaf.consent_pitch"))}
           <div class="phitex-demo" aria-hidden="true"><code>Hello TeX</code><span class="phitex-arrow">⚡→</span><span class="phitex-mini">Hello TeX</span></div>
-          <p class="phitex-terms"><b>PhiTeX Instant is not part of Overleaf</b>, and is not made, endorsed or supported by Overleaf. It is an
-          <b>unofficial, experimental</b> browser extension that typesets LaTeX in your browser.</p>
-          <p class="phitex-terms">It runs locally, so your documents are not sent anywhere. TeX packages it doesn't include are downloaded by name from TeX Live. Its preview and PDF can differ from what Overleaf's compiler produces, or miss parts of it.
-          For anything that matters, use Overleaf's <b>PDF</b>.</p>
+          <p class="phitex-terms">${rich(tr("overleaf.consent_not_part"))}</p>
+          <p class="phitex-terms">${rich(tr("overleaf.consent_local"))}</p>
           <p class="phitex-terms small text-muted">${asIs(chrome.runtime.getURL("LICENSE.txt"))}</p></div>`,
           h("div", { class: "form-check" }, check, h("label", { class: "form-check-label", for: "phitex-consent-check" }, AGREE)),
         ],
@@ -1044,13 +1043,13 @@ function dockInOverleaf(panel: Panel): Dock {
     sw = document.createElement("div");
     sw.id = "phitex-switch";
     sw.className = "editor-toggle-switch";
-    sw.setAttribute("aria-label", "Preview: Overleaf's PDF or PhiTeX's");
-    sw.innerHTML = `<form><fieldset class="toggle-switch"><legend class="visually-hidden">Preview</legend>
+    sw.setAttribute("aria-label", tr("overleaf.preview_overleaf_s_pdf"));
+    sw.replaceChildren(html`<form><fieldset class="toggle-switch"><legend class="visually-hidden">${tr("overleaf.switch_legend")}</legend>
       <input type="radio" name="phitex-view" id="phitex-v-pdf" class="toggle-switch-input" value="pdf">
-      <label for="phitex-v-pdf" class="toggle-switch-label" title="Overleaf's compiled PDF"><span>PDF</span></label>
+      <label for="phitex-v-pdf" class="toggle-switch-label" title="${tr("overleaf.switch_pdf_title")}"><span>PDF</span></label>
       <input type="radio" name="phitex-view" id="phitex-v-phitex" class="toggle-switch-input" value="phitex">
-      <label for="phitex-v-phitex" class="toggle-switch-label" title="⚡ Instant: an experimental preview from the unofficial PhiTeX extension, not part of Overleaf · Alt+Shift+P"><span>⚡<span class="phitex-sw-word">Instant</span></span></label>
-    </fieldset></form>`;
+      <label for="phitex-v-phitex" class="toggle-switch-label" title="${tr("overleaf.switch_instant_title")}"><span>⚡<span class="phitex-sw-word">Instant</span></span></label>
+    </fieldset></form>`);
     sw.addEventListener("change", (e) => void set((e.target as HTMLInputElement).value as "pdf" | "phitex"));
     left.append(sw);
     return sw;
@@ -1068,13 +1067,13 @@ function dockInOverleaf(panel: Panel): Dock {
       html`<button type="button" id="${id}" aria-label="${label}" title="${label}" class="d-inline-grid pdf-toolbar-btn pdfjs-toolbar-button btn btn-ghost"><span class="button-content" aria-hidden="false"><span class="material-symbols" aria-hidden="true" translate="no">${icon}</span></span></button>`;
     // (⋯: the clean rebuild, the build's timings and the keys' help; compact, as Overleaf's own narrow layout,
     // the page and zoom steps too; then ⚡ Instant's Settings, one dialog in every host, the viewer's)
-    c.replaceChildren(html`<div role="group" class="pdfjs-toolbar-buttons btn-group">${gbtn("phitex-prev", "keyboard_arrow_up", "Previous page")}${gbtn("phitex-next", "keyboard_arrow_down", "Next page")}</div>
-      <div class="pdfjs-page-number-input"><form id="phitex-pform"><input id="phitex-page" aria-label="Page" inputmode="numeric" value="1"></form><span id="phitex-pages">/ 1</span></div>
-      <div class="pdfjs-zoom-controls"><div role="group" class="pdfjs-toolbar-buttons btn-group">${gbtn("phitex-zout", "remove", "Zoom out")}${gbtn("phitex-zin", "add", "Zoom in")}</div>
-      <div class="dropdown"><button type="button" id="phitex-zoom" aria-expanded="false" aria-label="PhiTeX zoom level" class="pdf-toolbar-btn pdfjs-zoom-dropdown-button small dropdown-toggle btn btn-link">100%</button>
-      <ul class="dropdown-menu dropdown-menu-end" id="phitex-zoom-menu" role="menu">${ZOOMS.map(([v, l]) => html`<li><button type="button" class="dropdown-item" data-zoom="${v}">${l}</button></li>`)}</ul></div></div>
-      <div class="dropdown"><button type="button" id="phitex-more" aria-label="More" title="More (PhiTeX)" class="d-inline-grid pdf-toolbar-btn pdfjs-toolbar-popover-button btn btn-ghost"><span class="button-content" aria-hidden="false"><span class="material-symbols" aria-hidden="true" translate="no">more_horiz</span></span></button>
-      <ul class="dropdown-menu dropdown-menu-end" id="phitex-more-menu" role="menu"><li><button type="button" class="dropdown-item" data-act="clean" title="Read the project again and typeset it from the start (PhiTeX)">Clean rebuild</button></li><li><button type="button" class="dropdown-item" data-act="timings" title="The last build's times, step by step (PhiTeX)">Build timings</button></li><li><button type="button" class="dropdown-item" data-act="keys" title="⚡ Instant's keys (PhiTeX)">Keyboard shortcuts</button></li><li class="if-nologs"><button type="button" class="dropdown-item" data-act="problems">Problems</button></li><li class="if-nodl"><button type="button" class="dropdown-item" data-act="dl">Download ⚡ Instant PDF</button></li><li class="if-nodl"><button type="button" class="dropdown-item" data-act="compiled">Download Overleaf's compiled PDF</button></li><li class="if-noset"><button type="button" class="dropdown-item" data-act="settings">⚡ Instant settings</button></li><li class="phitex-compact-only"><hr class="dropdown-divider"></li><li class="phitex-compact-only"><button type="button" class="dropdown-item" data-act="prev">Previous page</button></li><li class="phitex-compact-only"><button type="button" class="dropdown-item" data-act="next">Next page</button></li><li class="phitex-compact-only"><hr class="dropdown-divider"></li><li class="phitex-compact-only"><button type="button" class="dropdown-item" data-act="zin">Zoom in</button></li><li class="phitex-compact-only"><button type="button" class="dropdown-item" data-act="zout">Zoom out</button></li></ul></div>${gbtn("phitex-settings", "settings", "⚡ Instant settings")}`);
+    c.replaceChildren(html`<div role="group" class="pdfjs-toolbar-buttons btn-group">${gbtn("phitex-prev", "keyboard_arrow_up", tr("overleaf.previous_page"))}${gbtn("phitex-next", "keyboard_arrow_down", tr("overleaf.next_page"))}</div>
+      <div class="pdfjs-page-number-input"><form id="phitex-pform"><input id="phitex-page" aria-label="${tr("overleaf.page")}" inputmode="numeric" value="1"></form><span id="phitex-pages">/ 1</span></div>
+      <div class="pdfjs-zoom-controls"><div role="group" class="pdfjs-toolbar-buttons btn-group">${gbtn("phitex-zout", "remove", tr("overleaf.zoom_out"))}${gbtn("phitex-zin", "add", tr("overleaf.zoom"))}</div>
+      <div class="dropdown"><button type="button" id="phitex-zoom" aria-expanded="false" aria-label="${tr("overleaf.phitex_zoom_level")}" class="pdf-toolbar-btn pdfjs-zoom-dropdown-button small dropdown-toggle btn btn-link">100%</button>
+      <ul class="dropdown-menu dropdown-menu-end" id="phitex-zoom-menu" role="menu" dir="${dir()}" lang="${lang()}">${ZOOMS.map(([v, l]) => html`<li><button type="button" class="dropdown-item" data-zoom="${v}">${l}</button></li>`)}</ul></div></div>
+      <div class="dropdown"><button type="button" id="phitex-more" aria-label="${tr("overleaf.more")}" title="${tr("overleaf.more_phitex")}" class="d-inline-grid pdf-toolbar-btn pdfjs-toolbar-popover-button btn btn-ghost"><span class="button-content" aria-hidden="false"><span class="material-symbols" aria-hidden="true" translate="no">more_horiz</span></span></button>
+      <ul class="dropdown-menu dropdown-menu-end" id="phitex-more-menu" role="menu" dir="${dir()}" lang="${lang()}"><li><button type="button" class="dropdown-item" data-act="clean" title="${tr("overleaf.read_project_again_typeset")}">${tr("overleaf.clean_rebuild")}</button></li><li><button type="button" class="dropdown-item" data-act="timings" title="${tr("overleaf.last_build_s_times")}">${tr("overleaf.build_timings")}</button></li><li><button type="button" class="dropdown-item" data-act="keys" title="${tr("overleaf.instant_s_keys_phitex")}">${tr("overleaf.keyboard_shortcuts")}</button></li><li class="if-nologs"><button type="button" class="dropdown-item" data-act="problems">${tr("overleaf.problems")}</button></li><li class="if-nodl"><button type="button" class="dropdown-item" data-act="dl">${tr("overleaf.download_instant_pdf")}</button></li><li class="if-nodl"><button type="button" class="dropdown-item" data-act="compiled">${tr("overleaf.download_overleaf_s_compiled")}</button></li><li class="if-noset"><button type="button" class="dropdown-item" data-act="settings">${tr("overleaf.instant_settings")}</button></li><li class="phitex-compact-only"><hr class="dropdown-divider"></li><li class="phitex-compact-only"><button type="button" class="dropdown-item" data-act="prev">${tr("overleaf.previous_page")}</button></li><li class="phitex-compact-only"><button type="button" class="dropdown-item" data-act="next">${tr("overleaf.next_page")}</button></li><li class="phitex-compact-only"><hr class="dropdown-divider"></li><li class="phitex-compact-only"><button type="button" class="dropdown-item" data-act="zin">${tr("overleaf.zoom")}</button></li><li class="phitex-compact-only"><button type="button" class="dropdown-item" data-act="zout">${tr("overleaf.zoom_out")}</button></li></ul></div>${gbtn("phitex-settings", "settings", tr("overleaf.instant_settings"))}`);
     const q = (id: string) => c!.querySelector<HTMLElement>(`#${id}`)!;
     q("phitex-prev").onclick = () => panel.prev();
     q("phitex-next").onclick = () => panel.next();
@@ -1138,8 +1137,8 @@ function dockInOverleaf(panel: Panel): Dock {
       const t = document.createElement("div");
       t.className = "popover bs-popover-bottom show phitex-toast";
       t.setAttribute("role", "status");
-      t.innerHTML = `<div class="popover-body">This is the <b>⚡ Instant</b> preview's PDF (PhiTeX, experimental), named after the document's title or the project.
-        Overleaf's compiled PDF is in the <b>▾</b> menu and on the PDF tab.</div>`;
+      t.replaceChildren(html`<div class="popover-body">${rich(tr("overleaf.download_toast"))}</div>`);
+      localize(t);
       Object.assign(t.style, { position: "fixed", left: `${Math.max(8, b.left - 20)}px`, top: `${b.bottom + 8}px`, maxWidth: "280px", zIndex: "1060" });
       document.body.append(t);
       setTimeout(() => t.remove(), 7000);
@@ -1170,8 +1169,8 @@ function dockInOverleaf(panel: Panel): Dock {
     b.querySelector(".phitex-st-more")!.textContent = st.more ? `· ${st.more}` : "";
     b.classList.toggle("err", st.err);
     // (its title says the state it shows, the start's no more)
-    b.title = st.err && st.more ? `${st.text}. Click to see the problems (PhiTeX)` : `${st.text}${st.more ? ` · ${st.more}` : ""}. Click for build times (PhiTeX)`;
-    (b.querySelector(".phitex-st-more") as HTMLElement).title = st.more ? "Build times (PhiTeX)" : "";
+    b.title = st.err && st.more ? tr("overleaf.click_see_problems_phitex", { text: st.text }) : tr("overleaf.click_build_times_phitex", { status: st.more ? `${st.text} · ${st.more}` : st.text });
+    (b.querySelector(".phitex-st-more") as HTMLElement).title = st.more ? tr("overleaf.build_times_phitex") : "";
   });
 
   /** In Overleaf's left toolbar, where its logs and download are: ours (PhiTeX's diagnostics and PDF). */
@@ -1192,34 +1191,33 @@ function dockInOverleaf(panel: Panel): Dock {
     l?.remove();
     l = document.createElement("div");
     l.id = "phitex-left";
-    l.innerHTML =
-      // (a clean recompile of ⚡ Instant alone: the project read again, typeset from the start)
-      `<button type="button" id="phitex-clean" aria-label="Clean rebuild (Instant)" title="⚡ Instant: clean rebuild. Reads the project again and builds it from scratch (PhiTeX)" class="d-inline-grid pdf-toolbar-btn toolbar-item btn btn-link">` +
-      `<span class="button-content" aria-hidden="false"><span class="material-symbols" aria-hidden="true" translate="no">refresh</span></span></button>` +
-      `<button type="button" id="phitex-logs" aria-label="PhiTeX diagnostics" title="PhiTeX diagnostics" class="d-inline-grid pdf-toolbar-btn toolbar-item log-btn btn btn-link" style="position: relative;">` +
-      `<span class="button-content" aria-hidden="false"><span class="material-symbols" aria-hidden="true" translate="no">description</span></span>` +
-      `<span class="phitex-badge" id="phitex-badge"></span></button>` +
-      // (the build's status, mirrored from the panel's own bar, hidden here: Overleaf's toolbar is the bar)
-      `<button type="button" id="phitex-status" aria-label="Build times (PhiTeX)" title="Build times. Click for details (PhiTeX)" class="pdf-toolbar-btn toolbar-item btn btn-link">` +
-      `<span class="phitex-st-text"></span><span class="phitex-st-more"></span></button>` +
-      // (download what you see: this tab's PDF; the other one in the ▾ menu)
-      `<div class="dropdown btn-group" id="phitex-dlgroup">` +
-      `<button type="button" id="phitex-dl" aria-label="Download the Instant PDF" title="Download the ⚡ Instant PDF (PhiTeX, experimental)" class="d-inline-grid pdf-toolbar-btn toolbar-item btn btn-link">` +
-      `<span class="button-content" aria-hidden="false"><span class="material-symbols" aria-hidden="true" translate="no">download</span></span></button>` +
-      `<button type="button" id="phitex-dlmore" aria-label="Which PDF to download" title="Which PDF to download" aria-expanded="false" class="d-inline-grid pdf-toolbar-btn toolbar-item btn btn-link phitex-caret">` +
-      `<span class="material-symbols" aria-hidden="true" translate="no">expand_more</span></button>` +
-      `<ul class="dropdown-menu" id="phitex-dlmenu" role="menu">` +
-      `<li><button type="button" class="dropdown-item" data-dl="instant">⚡ Instant PDF <span class="text-muted small">PhiTeX, experimental</span></button></li>` +
-      `<li><button type="button" class="dropdown-item" data-dl="print">Print ⚡ Instant PDF… <span class="text-muted small">Ctrl+P</span></button></li>` +
-      `<li><hr class="dropdown-divider"></li>` +
-      `<li><button type="button" class="dropdown-item" data-dl="compiled">Compiled PDF <span class="text-muted small">Overleaf</span></button></li></ul></div>`;
+    // (a clean recompile of ⚡ Instant alone; the diagnostics; the build's status, mirrored from the panel's own bar,
+    // hidden here: Overleaf's toolbar is the bar; download what you see: this tab's PDF, the other one in the ▾ menu)
+    l.replaceChildren(html`
+<button type="button" id="phitex-clean" aria-label="${tr("overleaf.clean_rebuild_aria")}" title="${tr("overleaf.clean_rebuild_title")}" class="d-inline-grid pdf-toolbar-btn toolbar-item btn btn-link">
+<span class="button-content" aria-hidden="false"><span class="material-symbols" aria-hidden="true" translate="no">refresh</span></span></button>
+<button type="button" id="phitex-logs" aria-label="${tr("overleaf.phitex_diagnostics_label")}" title="${tr("overleaf.phitex_diagnostics_label")}" class="d-inline-grid pdf-toolbar-btn toolbar-item log-btn btn btn-link" style="position: relative;">
+<span class="button-content" aria-hidden="false"><span class="material-symbols" aria-hidden="true" translate="no">description</span></span>
+<span class="phitex-badge" id="phitex-badge"></span></button>
+<button type="button" id="phitex-status" aria-label="${tr("overleaf.build_times_phitex")}" title="${tr("overleaf.build_times_click_details")}" class="pdf-toolbar-btn toolbar-item btn btn-link">
+<span class="phitex-st-text"></span><span class="phitex-st-more"></span></button>
+<div class="dropdown btn-group" id="phitex-dlgroup">
+<button type="button" id="phitex-dl" aria-label="${tr("overleaf.download_instant_pdf_aria")}" title="${tr("overleaf.download_instant_pdf_title")}" class="d-inline-grid pdf-toolbar-btn toolbar-item btn btn-link">
+<span class="button-content" aria-hidden="false"><span class="material-symbols" aria-hidden="true" translate="no">download</span></span></button>
+<button type="button" id="phitex-dlmore" aria-label="${tr("overleaf.which_pdf")}" title="${tr("overleaf.which_pdf")}" aria-expanded="false" class="d-inline-grid pdf-toolbar-btn toolbar-item btn btn-link phitex-caret">
+<span class="material-symbols" aria-hidden="true" translate="no">expand_more</span></button>
+<ul class="dropdown-menu" id="phitex-dlmenu" role="menu" dir="${dir()}" lang="${lang()}">
+<li><button type="button" class="dropdown-item" data-dl="instant">${tr("overleaf.instant_pdf")} <span class="text-muted small">${tr("overleaf.phitex_experimental")}</span></button></li>
+<li><button type="button" class="dropdown-item" data-dl="print">${tr("overleaf.print_instant_pdf")} <span class="text-muted small">Ctrl+P</span></button></li>
+<li><hr class="dropdown-divider"></li>
+<li><button type="button" class="dropdown-item" data-dl="compiled">${tr("overleaf.compiled_pdf")} <span class="text-muted small">Overleaf</span></button></li></ul></div>`);
     l.querySelector<HTMLElement>("#phitex-clean")!.onclick = () => panel.clean();
     // (the problems' list whenever a build has said any, the badge's, whatever the start's state; with none and no
     // build yet: the start's step or error, and Copy debug info, as the status's click opens them)
     l.querySelector<HTMLElement>("#phitex-logs")!.onclick = (e) => {
       if (boot.built || problemsNow) return panel.diagnostics();
       e.stopPropagation();
-      panel.msg(boot.failed ? boot.stage : `No build yet. ⚡ Instant is at this step: ${boot.stage}`, boot.failed);
+      panel.msg(boot.failed ? boot.stage : tr("overleaf.no_build_yet_instant", { stage: boot.stage }), boot.failed);
       panel.timingAt(e.currentTarget as HTMLElement);
     };
     // (the last build's times under the button, as the panel's own status opens them; the settings are the zoom menu's)
@@ -1239,7 +1237,7 @@ function dockInOverleaf(panel: Panel): Dock {
       const native = compiledLink();
       const item = menu.querySelector<HTMLButtonElement>('[data-dl="compiled"]')!;
       item.disabled = !native;
-      item.title = native ? "The PDF from Overleaf's last compile" : "Recompile first. Overleaf has no PDF yet.";
+      item.title = native ? tr("overleaf.pdf_from_overleaf_s") : tr("overleaf.recompile_first_overleaf_has");
       const open = !menu.classList.contains("show");
       menu.classList.toggle("show", open);
       more.setAttribute("aria-expanded", String(open));
@@ -1268,7 +1266,7 @@ function dockInOverleaf(panel: Panel): Dock {
     if (c) {
       const input = c.querySelector<HTMLInputElement>("#phitex-page")!;
       if (document.activeElement !== input) input.value = s.pages ? String(s.page + 1) : "0";
-      input.setAttribute("aria-label", `Page ${s.page + 1}, Current Page`);
+      input.setAttribute("aria-label", tr("overleaf.page_current_page", { page: s.page + 1 }));
       c.querySelector("#phitex-pages")!.textContent = `/ ${s.pages}`;
       (c.querySelector("#phitex-prev") as HTMLButtonElement).disabled = s.page <= 0;
       (c.querySelector("#phitex-next") as HTMLButtonElement).disabled = s.page >= s.pages - 1;
@@ -1280,7 +1278,7 @@ function dockInOverleaf(panel: Panel): Dock {
       b.textContent = s.diagCount ? String(s.diagCount) : "";
       b.className = `phitex-badge ${s.diagWorst}`;
       // (before a build, the step the start is at, or why it stopped, not "starting…" for ever)
-      document.getElementById("phitex-logs")!.title = `PhiTeX diagnostics${s.diagCount ? ` (${s.diagCount})` : ""} · ${boot.built ? s.chip : boot.stage}`;
+      document.getElementById("phitex-logs")!.title = tr(s.diagCount ? "overleaf.diagnostics_count_title" : "overleaf.diagnostics_title", { n: s.diagCount, what: boot.built ? s.chip : boot.stage });
     }
   });
 
@@ -1306,20 +1304,20 @@ function dockInOverleaf(panel: Panel): Dock {
       return;
     }
     carded = true;
-    const never = h("button", { type: "button", class: "btn btn-link btn-sm phitex-callout-never" }, "Don't show again");
-    const no = h("button", { type: "button", class: "btn btn-secondary btn-sm" }, "Not now");
-    const yes = h("button", { type: "button", class: "btn btn-primary btn-sm" }, "⚡ Try it");
+    const never = h("button", { type: "button", class: "btn btn-link btn-sm phitex-callout-never" }, tr("overleaf.don_t_show_again"));
+    const no = h("button", { type: "button", class: "btn btn-secondary btn-sm" }, tr("overleaf.not_now"));
+    const yes = h("button", { type: "button", class: "btn btn-primary btn-sm" }, tr("overleaf.try"));
     tipBox = callout({
       id: "phitex-tip",
-      label: "Try the PhiTeX preview",
+      label: tr("overleaf.try_phitex_preview"),
       anchor: label,
       within: paneEl(),
       shiny: true,
-      header: [h("span", { class: "phitex-callout-icon", "aria-hidden": "true" }, "⚡"), "Try ⚡ Instant"],
+      header: [h("span", { class: "phitex-callout-icon", "aria-hidden": "true" }, "⚡"), tr("overleaf.try_instant")],
       body: [
-        html`No more Recompile: PhiTeX updates this page <b>as you type</b>, in milliseconds, right in your browser. Nothing leaves your computer.
+        html`${rich(tr("overleaf.try_pitch"))}
         <div class="phitex-demo" aria-hidden="true"><code>Hello TeX</code><span class="phitex-arrow">⚡→</span><span class="phitex-mini">Hello TeX</span></div>
-        <div class="small text-muted" style="margin-top:6px">An experimental, unofficial browser extension, not an Overleaf feature. Overleaf's PDF is always one click away.</div>`,
+        <div class="small text-muted" style="margin-top:6px">${tr("overleaf.try_not_overleaf_feature")}</div>`,
       ],
       actions: [never, no, yes],
       onHide: () => (tipBox = undefined),
@@ -1350,12 +1348,17 @@ function dockInOverleaf(panel: Panel): Dock {
     const names = (logins: string[]): (Node | string)[] =>
       logins
         .map((l) => html`<a class="phitex-glow" target="_blank" rel="noopener" href="${`https://github.com/${encodeURIComponent(l)}`}">@${l}</a>`)
-        .flatMap((a, i) => (i === 0 ? [a] : [i === logins.length - 1 ? " and " : ", ", a]));
-    const reports = n.thanks?.length ? [...names(n.thanks), " for your reports"] : [];
-    const pulls = n.pulls?.length ? [...names(n.pulls), n.pulls.length === 1 ? " for your pull request" : " for your pull requests"] : [];
+        .flatMap((a, i) => (i === 0 ? [a] : [i === logins.length - 1 ? tr("overleaf.thanks_and") : tr("overleaf.list_sep"), a]));
+    // (each part's words around its names: "{names} for your reports", in the language's order)
+    const around = (msg: string, who: (Node | string)[]): (Node | string)[] => {
+      const [a, b] = msg.split("\u0000");
+      return [a, ...who, b ?? ""].filter((x) => x !== "");
+    };
+    const reports = n.thanks?.length ? around(tr("overleaf.thanks_reports", { names: "\u0000" }), names(n.thanks)) : [];
+    const pulls = n.pulls?.length ? around(tr("overleaf.thanks_pulls", { names: "\u0000", n: n.pulls.length }), names(n.pulls)) : [];
     if (!reports.length && !pulls.length) return "";
-    const said = reports.length && pulls.length ? [...reports, " and ", ...pulls] : [...reports, ...pulls];
-    return html`<div class="phitex-news-thanks">Thank you ${said} ♥</div>`;
+    const said = reports.length && pulls.length ? [...reports, tr("overleaf.thanks_and"), ...pulls] : [...reports, ...pulls];
+    return html`<div class="phitex-news-thanks">${around(tr("overleaf.thank_you", { said: "\u0000" }), said)}</div>`;
   }
 
   /** What's new: once after an update (or from settings), in the tip's style. */
@@ -1374,18 +1377,18 @@ function dockInOverleaf(panel: Panel): Dock {
     const links = [items[0].link, SUPPORT]
       .filter((l): l is { label: string; href: string } => !!l)
       .map((l) => h("a", { class: "btn btn-secondary btn-sm", target: "_blank", rel: "noopener", href: l.href }, l.label));
-    const ok = h("button", { type: "button", class: "btn btn-primary btn-sm" }, "Got it");
+    const ok = h("button", { type: "button", class: "btn btn-primary btn-sm" }, tr("overleaf.got_it"));
     const c = callout({
       id: "phitex-news",
-      label: "What's new in the PhiTeX extension",
+      label: tr("overleaf.what_s_new_phitex"),
       anchor: label,
       within: paneEl(),
       width: 340,
-      header: [h("span", { "aria-hidden": "true" }, "✨"), `What's new in PhiTeX ${items[0].version}`],
+      header: [h("span", { "aria-hidden": "true" }, "✨"), tr("overleaf.what_s_new_phitex_2", { version: items[0].version })],
       // (an item's few inline tags as elements: rich)
       body: [
-        ...items.map((n) => html`<div class="phitex-news-entry"><div class="phitex-news-title">${n.title} <span class="text-muted small">${n.version} · ${n.date}</span></div><ul>${n.items.map((i) => html`<li>${rich(i)}</li>`)}</ul>${thanked(n)}</div>`),
-        html`<div class="small text-muted">From the unofficial PhiTeX extension, not Overleaf.</div>`,
+        ...items.map((n) => html`<div class="phitex-news-entry"><div class="phitex-news-title">${said(n.title)} <span class="text-muted small">${n.version} · ${n.date}</span></div><ul>${n.items.map((i) => html`<li>${rich(said(i))}</li>`)}</ul>${thanked(n)}</div>`),
+        html`<div class="small text-muted">${tr("overleaf.from_unofficial_phitex_extension")}</div>`,
       ],
       actions: [...links, ok],
     });
@@ -1406,11 +1409,11 @@ function dockInOverleaf(panel: Panel): Dock {
    */
   // (a body: text with a few inline tags (rich), or a function making its markup, a demo in it)
   const TIPS: { id: string; at: () => Element | null; title: string; body: string | (() => Node); since?: string }[] = [
-    { id: "changes", at: () => document.getElementById("phitex-changes"), since: "1.0.4", title: "Changes", body: () => html`Click <b>± Changes</b> to see what changed since any version in the project's history, marked on the page. Switch to <b>Blame</b> to see who wrote each line, based on Overleaf's history. Click the button again to close it.<div class="phitex-cmp-demo" aria-hidden="true">The results are <span class="del">good</span><span class="add">&nbsp;excellent</span>.<span class="ver"><i class="v0">Submitted v1</i><i class="v1">Submitted v1 → Your edits now</i></span><span class="tag">‹ 1 / 1 ›</span></div>` },
-    { id: "download", at: () => document.getElementById("phitex-dlgroup"), title: "Download or print what you see", body: "This downloads the <b>⚡ Instant</b> PDF, named after the document's title or the project. Use the <b>▾</b> menu to print it or to download Overleaf's compiled PDF." },
-    { id: "clean", at: () => document.getElementById("phitex-clean"), title: "Clean rebuild", body: "PhiTeX already builds as you type. This button reads the project again and builds it from scratch." },
-    { id: "settings", at: () => document.getElementById("phitex-settings"), title: "Settings", body: "Choose the main file, the highlight that follows your cursor, page colours and more. Everything runs in your browser, and nothing leaves it." },
-    { id: "dark", at: () => document.querySelector("#toolbar-pdf-controls .theme-toggle-btn"), title: "Dark PDF", body: "Overleaf's dark PDF switch darkens ⚡ Instant's pages too. It is off by default because it also inverts figures and photos." },
+    { id: "changes", at: () => document.getElementById("phitex-changes"), since: "1.0.4", title: tr("overleaf.changes"), body: () => html`${rich(tr("overleaf.tip_changes_body"))}<div class="phitex-cmp-demo" aria-hidden="true">${tr("overleaf.results_are")} <span class="del">${tr("panel.good")}</span><span class="add">${tr("overleaf.excellent")}</span>.<span class="ver"><i class="v0">${tr("overleaf.submitted_v1")}</i><i class="v1">${tr("overleaf.submitted_v1_your_edits")}</i></span><span class="tag">‹ 1 / 1 ›</span></div>` },
+    { id: "download", at: () => document.getElementById("phitex-dlgroup"), title: tr("overleaf.download_or_print_what"), body: tr("overleaf.this_downloads_b_instant") },
+    { id: "clean", at: () => document.getElementById("phitex-clean"), title: tr("overleaf.clean_rebuild"), body: tr("overleaf.phitex_already_builds_as") },
+    { id: "settings", at: () => document.getElementById("phitex-settings"), title: tr("overleaf.settings"), body: tr("overleaf.choose_main_file_highlight") },
+    { id: "dark", at: () => document.querySelector("#toolbar-pdf-controls .theme-toggle-btn"), title: tr("overleaf.dark_pdf"), body: tr("overleaf.overleaf_s_dark_pdf") },
   ];
   async function featureTips(kind: "news" | "one", all = false): Promise<void> {
     document.getElementById("phitex-feature")?.remove();
@@ -1437,9 +1440,9 @@ function dockInOverleaf(panel: Panel): Dock {
       label: tip.title,
       anchor: target,
       within: paneEl(),
-      header: [...(isNewFor(tip, installed) ? [h("span", { class: "badge bg-primary" }, "New")] : []), h("span", {}, tip.title), ...(many ? [h("span", { class: "phitex-callout-step" }, `${k + 1} of ${row.length}`)] : [])],
+      header: [...(isNewFor(tip, installed) ? [h("span", { class: "badge bg-primary" }, tr("overleaf.new"))] : []), h("span", {}, tip.title), ...(many ? [h("span", { class: "phitex-callout-step" }, tr("overleaf.step_of", { i: k + 1, n: row.length }))] : [])],
       body: [typeof tip.body === "string" ? rich(tip.body) : tip.body()],
-      actions: [button("skip", "btn-link phitex-callout-never", many ? "Skip" : "No more tips"), button("next", "btn-primary", k >= row.length - 1 ? "Got it" : "Next")],
+      actions: [button("skip", "btn-link phitex-callout-never", many ? tr("overleaf.skip") : tr("overleaf.no_more_tips")), button("next", "btn-primary", k >= row.length - 1 ? tr("overleaf.got_it") : tr("overleaf.next"))],
     });
     // (seen once shown: a tip never comes back by itself)
     void chrome.storage.local.get("tipsSeen").then(({ tipsSeen }) => chrome.storage.local.set({ tipsSeen: [...new Set([...((tipsSeen as string[] | undefined) ?? []), tip.id])] }));
@@ -1463,9 +1466,9 @@ function dockInOverleaf(panel: Panel): Dock {
    * tips of later visits, one a visit.
    */
   const STEPS: { at: () => Element | null; title: string; body: string }[] = [
-    { at: () => document.getElementById("phitex-switch"), title: "Two previews, one click", body: "<b>PDF</b> is Overleaf's compiler, as always. <b>⚡ Instant</b> is the live preview from the unofficial PhiTeX extension, which is not part of Overleaf. Switch at any time, or press <kbd>Alt</kbd>+<kbd>Shift</kbd>+<kbd>P</kbd>." },
-    { at: () => [document.getElementById("phitex-status"), document.getElementById("phitex-left")].find((e) => onScreen(e)) ?? null, title: "Type and watch", body: "Edit anything in the editor and the page updates as you type, usually within a few milliseconds. No need to recompile. Click the status to see how long the last build and your last keystroke took." },
-    { at: () => document.getElementById("phitex-logs"), title: "Errors and warnings", body: "The number shows how many errors and warnings there are. Click one to jump to its line." },
+    { at: () => document.getElementById("phitex-switch"), title: tr("overleaf.two_previews_one_click"), body: tr("overleaf.tour_two_previews_body") },
+    { at: () => [document.getElementById("phitex-status"), document.getElementById("phitex-left")].find((e) => onScreen(e)) ?? null, title: tr("overleaf.type_watch"), body: tr("overleaf.edit_anything_editor_page") },
+    { at: () => document.getElementById("phitex-logs"), title: tr("overleaf.errors_warnings"), body: tr("overleaf.number_shows_how_many") },
   ];
 
   async function tour(k = 0): Promise<void> {
@@ -1485,15 +1488,15 @@ function dockInOverleaf(panel: Panel): Dock {
     const button = (t: string, cls: string, label: string) => h("button", { type: "button", class: `btn ${cls} btn-sm`, "data-t": t }, label);
     const { el: t } = callout({
       id: "phitex-tour",
-      label: `Tour, step ${k + 1} of ${steps.length}`,
+      label: tr("overleaf.tour_step", { i: k + 1, n: steps.length }),
       anchor: target,
       within: paneEl(),
-      header: [h("span", {}, step.title), h("span", { class: "phitex-callout-step" }, `${k + 1} of ${steps.length}`)],
+      header: [h("span", {}, step.title), h("span", { class: "phitex-callout-step" }, tr("overleaf.step_of", { i: k + 1, n: steps.length }))],
       body: [rich(step.body), html`<div class="phitex-dots">${steps.map((_, i) => html`<span class="${i === k ? "on" : ""}"></span>`)}</div>`],
       actions: [
-        button("skip", "btn-link phitex-callout-never", "Skip"),
-        ...(k ? [button("back", "btn-secondary", "Back")] : []),
-        button("next", "btn-primary", k === steps.length - 1 ? "Done" : "Next"),
+        button("skip", "btn-link phitex-callout-never", tr("overleaf.skip")),
+        ...(k ? [button("back", "btn-secondary", tr("overleaf.back"))] : []),
+        button("next", "btn-primary", k === steps.length - 1 ? tr("overleaf.done") : tr("overleaf.next")),
       ],
     });
     t.onclick = (e) => {
@@ -1538,7 +1541,7 @@ function dockInOverleaf(panel: Panel): Dock {
       if (mode !== "phitex" || !(e.ctrlKey || e.metaKey) || e.altKey || e.shiftKey || !(e.key === "s" || e.key === "S" || e.key === "Enter")) return;
       if (performance.now() - habitSaid < 10_000) return;
       habitSaid = performance.now();
-      panel.msg("No need to save or compile. ⚡ Instant updates as you type, and Overleaf saves automatically.", false, true);
+      panel.msg(tr("overleaf.no_need_save_or"), false, true);
     },
     true,
   );
@@ -1580,7 +1583,7 @@ function dockInOverleaf(panel: Panel): Dock {
     if (fw + ft !== statusFont) {
       statusFont = fw + ft;
       measure.font = fw;
-      const w = Math.max(...["Built", "First page"].map((l) => measure!.measureText(l).width));
+      const w = Math.max(...[tr("overleaf.built"), tr("overleaf.first_page")].map((l) => measure!.measureText(l).width));
       measure.font = ft;
       const tw = Math.max(...["· 999 ms", "· 99.9 s", "· 99 min"].map((t) => measure!.measureText(t).width));
       statusNeeds = [Math.ceil(w + tw + 4 + 16), Math.ceil(tw + 16)];
@@ -1638,7 +1641,7 @@ function dockInOverleaf(panel: Panel): Dock {
     }
     // (its menu's "Recompile from scratch": ⚡ Instant's from scratch too, as the
     // hook hears it, by what it asks of Overleaf's server: the "scratch" message)
-    if (rc) rc.title = mode === "phitex" ? "Recompile Overleaf's PDF and rebuild ⚡ Instant from scratch (PhiTeX)" : (rc.title.startsWith("Recompile Overleaf's PDF") ? "" : rc.title);
+    if (rc) rc.title = mode === "phitex" ? tr("overleaf.recompile_overleaf_s_pdf") : (rc.title === tr("overleaf.recompile_overleaf_s_pdf") ? "" : rc.title);
     // (compact when the full controls do not fit what the toolbar has left: measured here,
     // not taken from Overleaf's own choice, which counts our switch against its room.
     // What the right side needs in full is measured while it is in full: everything
@@ -1855,7 +1858,7 @@ const MOCK_EDITOR = /^\/project\/mock(\/detache[dr])?\/?$/;
           try {
             await pull();
           } catch (e) {
-            return `Couldn't read the project: ${(e as Error).message}`;
+            return tr("overleaf.couldn_t_read_project", { error: (e as Error).message });
           }
           return olHistory.blame.blame(names, opts);
         },
@@ -1883,9 +1886,9 @@ const MOCK_EDITOR = /^\/project\/mock(\/detache[dr])?\/?$/;
   let diffPages: StripPages | undefined;
   /** The packs kept in this browser, emptied by the service worker (asked first): its error, if any. */
   const clearCache = async (): Promise<string | void> => {
-    if (!confirm("Clear the LaTeX packages ⚡ Instant has stored in this browser? They will be downloaded again when a document needs them.")) return;
+    if (!confirm(tr("overleaf.clear_latex_packages_instant"))) return;
     const r = await chrome.runtime.sendMessage({ type: "clear-cache" }).catch((e: unknown) => ({ error: String(e) }));
-    panel.msg(r?.error ? `Couldn't clear the cache: ${r.error}` : `Cleared ${Math.round((r?.freed ?? 0) / 1048576)} MB of packages.`, !!r?.error, true);
+    panel.msg(r?.error ? tr("overleaf.couldn_t_clear_cache", { error: r.error }) : tr("overleaf.cleared_mb_packages", { n: Math.round((r?.freed ?? 0) / 1048576) }), !!r?.error, true);
     return r?.error;
   };
   /**
@@ -1898,15 +1901,15 @@ const MOCK_EDITOR = /^\/project\/mock(\/detache[dr])?\/?$/;
     const tail = pdf && new TextDecoder("latin1").decode(pdf.subarray(Math.max(0, pdf.length - 64)));
     // (no build yet: where the start is, or why it stopped; never "the build stopped", there was none)
     if (!boot.built) {
-      panel.msg(boot.errors.length ? `No PDF: ${boot.stage}` : `No PDF yet because no build has run. ⚡ Instant is at this step: ${boot.stage}`, true);
+      panel.msg(boot.errors.length ? tr("overleaf.no_pdf", { stage: boot.stage }) : tr("overleaf.no_pdf_yet_because", { stage: boot.stage }), true);
       return null;
     }
     if (!pdf || !pdf.length || !tail!.includes("%%EOF")) {
-      panel.msg("No complete PDF yet. The build stopped before the end of the document. See ⓘ diagnostics to fix it, or use Overleaf's compiled PDF from the ▾ menu.", true);
+      panel.msg(tr("overleaf.no_complete_pdf_yet"), true);
       return null;
     }
     // (a XeLaTeX project approximated: asked again)
-    if (panel.approx && !confirm(`This PDF is only an approximation. The project needs XeLaTeX, but ⚡ Instant built it with pdfLaTeX, so fonts are substituted and the layout may differ from Overleaf's.\n\nFor the real PDF, use Overleaf's PDF tab.\n\n${verb} the approximation anyway?`)) return null;
+    if (panel.approx && !confirm(tr("overleaf.this_pdf_only_approximation", { verb }))) return null;
     return pdf;
   };
   /**
@@ -1918,12 +1921,12 @@ const MOCK_EDITOR = /^\/project\/mock(\/detache[dr])?\/?$/;
     if (!pdf) return;
     const url = URL.createObjectURL(new Blob([pdf as BlobPart], { type: "application/pdf" }));
     document.getElementById("phitex-print")?.remove();
-    const f = Object.assign(document.createElement("iframe"), { id: "phitex-print", src: url, title: "⚡ Instant PDF for printing" });
+    const f = Object.assign(document.createElement("iframe"), { id: "phitex-print", src: url, title: tr("overleaf.instant_pdf_for_printing") });
     Object.assign(f.style, { position: "fixed", right: "0", bottom: "0", width: "1px", height: "1px", border: "0", opacity: "0", pointerEvents: "none" });
     const inTab = () => {
       f.remove();
       window.open(url, "_blank", "noopener");
-      panel.msg("Opened the ⚡ Instant PDF in a new tab. Print it from there.", false, true);
+      panel.msg(tr("overleaf.opened_instant_pdf_new"), false, true);
     };
     f.onload = () => {
       try {
@@ -1992,6 +1995,15 @@ const MOCK_EDITOR = /^\/project\/mock(\/detache[dr])?\/?$/;
     onShortcut: () => dock?.toggle() ?? false,
     onTour: () => dock?.tour(),
     onNews: () => dock?.news(),
+    // (the Language setting: the extension's, as the popup's; Overleaf's page loads again in it)
+    language: {
+      value: (globalThis as { __PHITEX_LANG_PREF__?: string }).__PHITEX_LANG_PREF__ || "auto",
+      help: tr("overleaf.language_help"),
+      set: async (v) => {
+        await chrome.storage.local.set({ lang: v });
+        location.reload();
+      },
+    },
     // (the contents opened: the outline of the session shown, asked for now)
     onContents: () => void shown()?.outline(),
     // (the packs kept in this browser: the extension's store, emptied by the service worker)
@@ -2063,45 +2075,45 @@ const MOCK_EDITOR = /^\/project\/mock(\/detache[dr])?\/?$/;
       {
         title: "Preview",
         rows: [
-          { id: "o-view", label: "Opens with", help: "What Overleaf's PDF pane shows when you open a project", kind: "choice", options: [["pdf", "PDF"], ["phitex", "⚡ Instant"]], value: s.view === "phitex" ? "phitex" : "pdf", set: (v) => put({ view: v }) },
-          { id: "follow", label: "Highlight follows", help: "When the page highlights your editor's position in yellow: as the cursor moves, when you select text, or only when you double-click", kind: "choice", options: [["cursor", "Cursor"], ["selection", "Selection"], ["dblclick", "Double-click"]], value: (s.follow as string | undefined) ?? "cursor", set: (v) => put({ follow: v }) },
-          toggle("o-others", "Collaborators on the PDF", "Shows where each collaborator is, in their colour. The page never scrolls to follow them.", !s.othersOff, (on) => put({ othersOff: !on })),
+          { id: "o-view", label: tr("overleaf.opens_with"), help: tr("overleaf.what_overleaf_s_pdf"), kind: "choice", options: [["pdf", "PDF"], ["phitex", "⚡ Instant"]], value: s.view === "phitex" ? "phitex" : "pdf", set: (v) => put({ view: v }) },
+          { id: "follow", label: tr("overleaf.highlight_follows"), help: tr("overleaf.when_page_highlights_your"), kind: "choice", options: [["cursor", tr("overleaf.cursor")], ["selection", tr("overleaf.selection")], ["dblclick", tr("overleaf.double_click")]], value: (s.follow as string | undefined) ?? "cursor", set: (v) => put({ follow: v }) },
+          toggle("o-others", tr("overleaf.collaborators_on_pdf"), tr("overleaf.shows_where_each_collaborator"), !s.othersOff, (on) => put({ othersOff: !on })),
         ],
       },
       {
         title: "Project",
         rows: [
-          { id: "o-engine", label: "Engine", help: "Auto picks the engine the project's preamble needs. A project with its own engine setting keeps it. LuaLaTeX support is coming.", kind: "choice", options: [["auto", "Auto"], ...Object.entries(ENGINES).filter(([, e]) => e.ready).map(([v, e]) => [v, e.label] as [string, string])], value: usable((s.engine as string | undefined) ?? "auto"), set: (v) => put({ engine: v }) },
+          { id: "o-engine", label: tr("overleaf.engine"), help: tr("overleaf.auto_picks_engine_project"), kind: "choice", options: [["auto", tr("overleaf.auto")], ...Object.entries(ENGINES).filter(([, e]) => e.ready).map(([v, e]) => [v, e.label] as [string, string])], value: usable((s.engine as string | undefined) ?? "auto"), set: (v) => put({ engine: v }) },
         ],
       },
-      { title: "Builds", rows: [{ id: "o-clean", label: "Clean rebuild", help: "Read the project again and build it from scratch", kind: "action", button: "Rebuild", set: () => (void panel.settings(false), panel.clean()) }] },
+      { title: "Builds", rows: [{ id: "o-clean", label: tr("overleaf.clean_rebuild"), help: tr("overleaf.read_project_again_build"), kind: "action", button: tr("overleaf.rebuild"), set: () => (void panel.settings(false), panel.clean()) }] },
       {
         title: "Packages",
         rows: c && !c.error
           ? [
-              { id: "o-cache", label: "Packages kept in this browser", help: c.packs ? `${c.packs} packs, ${mb(c.bytes)} of ${mb(c.capMB * 1048576)} MB. Downloaded once and reused offline.` : "Empty. Packages are downloaded as documents need them.", kind: "action", button: "Clear", disabled: c.packs ? undefined : "Empty. Packages are downloaded as documents need them.", set: () => clearCache() },
-              { id: "o-cap", label: "Cache size limit", help: "When the cache grows past this, the least recently used packages are removed first", kind: "choice", options: [["100", "100 MB"], ["300", "300 MB"], ["1000", "1 GB"]], value: String(c.capMB), set: (v) => ask({ type: "cache-cap", mb: Number(v) }) },
-              toggle("o-ahead", "Download common packages in advance", "Downloads the packages most arXiv papers use in the background, so opening a project for the first time is faster", c.ahead, (on) => ask({ type: "cache-ahead", on })),
+              { id: "o-cache", label: tr("overleaf.packages_kept_this_browser"), help: c.packs ? tr("overleaf.packs_mb_downloaded_once", { packs: c.packs, size: mb(c.bytes), cap: mb(c.capMB * 1048576) }) : tr("overleaf.empty_packages_are_downloaded"), kind: "action", button: tr("overleaf.clear"), disabled: c.packs ? undefined : tr("overleaf.empty_packages_are_downloaded"), set: () => clearCache() },
+              { id: "o-cap", label: tr("overleaf.cache_size_limit"), help: tr("overleaf.when_cache_grows_past"), kind: "choice", options: [["100", "100 MB"], ["300", "300 MB"], ["1000", "1 GB"]], value: String(c.capMB), set: (v) => ask({ type: "cache-cap", mb: Number(v) }) },
+              toggle("o-ahead", tr("overleaf.download_common_packages_advance"), tr("overleaf.downloads_packages_most_arxiv"), c.ahead, (on) => ask({ type: "cache-ahead", on })),
             ]
-          : [{ id: "o-cache", label: "Packages kept in this browser", kind: "info", value: "", disabled: `Couldn't read the package cache: ${c?.error ?? "the extension did not respond"}` }],
+          : [{ id: "o-cache", label: tr("overleaf.packages_kept_this_browser"), kind: "info", value: "", disabled: tr("overleaf.couldn_t_read_cache", { error: c?.error ?? tr("overleaf.extension_did_not_respond") }) }],
       },
       {
         title: "Updates and tips",
         rows: [
-          toggle("o-tip", "Show the ⚡ Instant tip", "Shown on Overleaf's PDF until you turn it off", !s.tipOff, (on) => put({ tipOff: !on })),
-          toggle("o-foldertip", "Show the folders tip", "Shown on the project dashboard until you create a folder", !s.foldersTipOff, (on) => put({ foldersTipOff: !on })),
-          toggle("o-news", "Show what's new after updates", "Shown once per version, over the pages", !s.newsOff, (on) => put({ newsOff: !on })),
+          toggle("o-tip", tr("overleaf.show_instant_tip"), tr("overleaf.shown_on_overleaf_s"), !s.tipOff, (on) => put({ tipOff: !on })),
+          toggle("o-foldertip", tr("overleaf.show_folders_tip"), tr("overleaf.shown_on_project_dashboard"), !s.foldersTipOff, (on) => put({ foldersTipOff: !on })),
+          toggle("o-news", tr("overleaf.show_what_s_new"), tr("overleaf.shown_once_per_version"), !s.newsOff, (on) => put({ newsOff: !on })),
         ],
       },
       {
         title: "Overleaf",
         rows: [
-          toggle("o-enabled", "Enable on Overleaf", "When off, Overleaf looks exactly as usual, without ⚡ Instant or folders", s.enabled !== false, (on) => put({ enabled: on })),
-          toggle("o-folders", "Folders", "Organize your projects in nested folders on the dashboard. Folders are stored in an Overleaf project named .phitex-data.", s.folders !== false, (on) => put({ folders: on })),
-          { ...toggle("o-status", "Status column", "Shows each project's status, such as idea, drafting or submitted, and lets you sort by it", s.statusColumn === true, (on) => put({ statusColumn: on })), disabled: s.folders === false ? "Requires folders" : undefined },
-          { ...toggle("o-hide", "Hide .phitex-data", "Hide the project that stores your folders from your project list", s.hideData === true, (on) => put({ hideData: on })), disabled: s.folders === false ? "Requires folders" : undefined },
-          { id: "o-withdraw", label: "Terms", help: accepted ? "You accepted that this extension is unofficial, experimental and provided as is, without warranty, at your own risk" : "Not accepted yet", kind: "action", button: "Withdraw consent", disabled: accepted ? undefined : "Not accepted yet", set: () => put({ accepted: 0, view: "pdf" }) },
-          { id: "o-reset", label: "Reset extension", help: "Restore all settings to their defaults. Your Overleaf projects are not affected.", kind: "action", button: "Reset", set: () => (confirm("Reset all ⚡ Instant settings to their defaults?") ? resetAll().then(() => undefined, (e: unknown) => String(e)) : undefined) },
+          toggle("o-enabled", tr("overleaf.enable_on_overleaf"), tr("overleaf.when_off_overleaf_looks"), s.enabled !== false, (on) => put({ enabled: on })),
+          toggle("o-folders", tr("overleaf.folders"), tr("overleaf.organize_your_projects_nested"), s.folders !== false, (on) => put({ folders: on })),
+          { ...toggle("o-status", tr("overleaf.status_column"), tr("overleaf.shows_each_project_s"), s.statusColumn === true, (on) => put({ statusColumn: on })), disabled: s.folders === false ? tr("overleaf.requires_folders") : undefined },
+          { ...toggle("o-hide", tr("overleaf.hide_phitex_data"), tr("overleaf.hide_project_that_stores"), s.hideData === true, (on) => put({ hideData: on })), disabled: s.folders === false ? tr("overleaf.requires_folders") : undefined },
+          { id: "o-withdraw", label: tr("overleaf.terms"), help: accepted ? tr("overleaf.you_accepted_that_this") : tr("overleaf.not_accepted_yet"), kind: "action", button: tr("overleaf.withdraw_consent"), disabled: accepted ? undefined : tr("overleaf.not_accepted_yet"), set: () => put({ accepted: 0, view: "pdf" }) },
+          { id: "o-reset", label: tr("overleaf.reset_extension"), help: tr("overleaf.restore_all_settings_their"), kind: "action", button: tr("overleaf.reset"), set: () => (confirm(tr("overleaf.reset_all_instant_settings")) ? resetAll().then(() => undefined, (e: unknown) => String(e)) : undefined) },
         ],
       },
     ];
@@ -2128,7 +2140,7 @@ const MOCK_EDITOR = /^\/project\/mock(\/detache[dr])?\/?$/;
       core,
       onChanges: (cb) => host.onChanges(cb),
       async files(v, say) {
-        say(`Fetching version ${v.v}…`);
+        say(tr("overleaf.fetching_version", { version: v.v }));
         return (await filesAt(project(), v.v, pageFetch)).files;
       },
       async connect() {
@@ -2186,8 +2198,8 @@ const MOCK_EDITOR = /^\/project\/mock(\/detache[dr])?\/?$/;
   async function go(): Promise<void> {
   if (DETACHED) {
     // (the start is the editor tab's, told here as it goes, and when this tab says hello: until then, waiting for it)
-    boot.head = boot.stage = "Waiting for the editor tab…";
-    boot.whose = "the editor tab";
+    boot.head = boot.stage = tr("overleaf.waiting_for_editor_tab");
+    boot.whose = tr("overleaf.editor_tab");
     bootShown();
     ch.addEventListener("message", (e: MessageEvent<BootTold>) => void (e.data?.t === "boot" && bootHeard(e.data)));
     // (its pages drawn here, at this tab's zoom, from the editor tab's core's strips; while Changes'
@@ -2392,13 +2404,14 @@ const MOCK_EDITOR = /^\/project\/mock(\/detache[dr])?\/?$/;
     const min = e.release.min_extension;
     const lines: Node[] = [];
     if (min && older(chrome.runtime.getManifest().version, min))
-      lines.push(html`A newer PhiTeX Instant is available (${min}). This version still works, but update to get the latest packages and fixes. In Chrome, go to chrome://extensions and click <b>Update</b>.`);
+      lines.push(rich(tr("overleaf.newer_available", { min })));
     if (e.release.notice) lines.push(document.createTextNode(e.release.notice));
     if (!lines.length) return;
     releaseShown = true;
     if (lines.length && min && older(chrome.runtime.getManifest().version, min)) void chrome.runtime.sendMessage({ type: "update-check" }).catch(() => undefined);
     const t = document.createElement("div");
     t.className = "popover bs-popover-top show phitex-toast";
+    localize(t);
     t.setAttribute("role", "status");
     t.replaceChildren(html`<div class="popover-body">⚡ ${lines.map((l, i) => (i ? [h("br"), l] : l))}</div>`);
     Object.assign(t.style, { position: "fixed", right: "16px", bottom: "16px", maxWidth: "340px", zIndex: "1060" });
@@ -2410,12 +2423,13 @@ const MOCK_EDITOR = /^\/project\/mock(\/detache[dr])?\/?$/;
   // document too large), not at whatever request came next)
   transport.onEvent((e) => void ((e as { event?: string }).event === "trapped" && session?.resync()));
   // (and before a build: the start stopped there, with why, for the status text and Copy debug info)
-  transport.onEvent((e) => void ((e as { event?: string }).event === "trapped" && !boot.built && !boot.failed && bootFailed(new Error((e as { error?: string }).error ?? "the engine stopped"))));
+  transport.onEvent((e) => void ((e as { event?: string }).event === "trapped" && !boot.built && !boot.failed && bootFailed(new Error((e as { error?: string }).error ?? tr("overleaf.engine_stopped")))));
   transport.onGone(() => {
     const t = document.createElement("div");
     t.className = "popover bs-popover-top show phitex-toast";
+    localize(t);
     t.setAttribute("role", "status");
-    t.replaceChildren(html`<div class="popover-body">⚡ ${GONE}. <button type="button" class="btn btn-primary btn-sm">Reload</button></div>`);
+    t.replaceChildren(html`<div class="popover-body">⚡ ${GONE}. <button type="button" class="btn btn-primary btn-sm">${tr("overleaf.reload")}</button></div>`);
     Object.assign(t.style, { position: "fixed", right: "16px", bottom: "16px", maxWidth: "340px", zIndex: "1060" });
     document.body.append(t);
     t.querySelector("button")!.onclick = () => location.reload();
@@ -2423,18 +2437,18 @@ const MOCK_EDITOR = /^\/project\/mock(\/detache[dr])?\/?$/;
   try {
     devMark("connect");
     if (contextGone()) return readFailed(new Error(GONE)), upFailed(new Error(GONE));
-    reading(panel, { h: "Starting the engine…" });
-    await transport.connect((step) => reading(panel, { h: "Starting the engine…", detail: step }));
+    reading(panel, { h: tr("overleaf.starting_engine") });
+    await transport.connect((step) => reading(panel, { h: tr("overleaf.starting_engine"), detail: step }));
     devMark("connected");
     // (a figure the engine didn't take: the read stops there, saying so, not a build missing it)
     const given = (what: string) => (r: CoreRes) => {
-      if (!r.ok) throw new Error(`${what}: ${(r as { error?: string }).error ?? "the engine refused it"}`);
+      if (!r.ok) throw new Error(`${what}: ${(r as { error?: string }).error ?? tr("overleaf.engine_refused_it")}`);
       return r;
     };
-    giveBinary = (path, bytes, hash) => transport.request({ op: "binary", file: path, bytes, ...(hash ? { hash } : {}) } as never).then(given(`giving a file of ${mb(bytes.length)} to the engine`));
+    giveBinary = (path, bytes, hash) => transport.request({ op: "binary", file: path, bytes, ...(hash ? { hash } : {}) } as never).then(given(tr("overleaf.giving_file_engine", { size: mb(bytes.length) })));
     // (an engine that can't say: none kept, every file fetched)
     keptBinaries = (files) => transport.request({ op: "kept", files } as never).then((r) => new Map<string, number>(r.ok ? (r.json as { have: [string, number][] }).have : []));
-    takeBinary = (path) => transport.request({ op: "withdraw", file: path } as never).then(given("taking a file back from the engine"));
+    takeBinary = (path) => transport.request({ op: "withdraw", file: path } as never).then(given(tr("overleaf.taking_file_back_from")));
     let engineSetting: EngineChoice = "auto", projectEngine: Engine | undefined;
     const readEngine = async () => {
       const { engine, engines } = await chrome.storage.local.get(["engine", "engines"]);
@@ -2482,7 +2496,7 @@ const MOCK_EDITOR = /^\/project\/mock(\/detache[dr])?\/?$/;
     transport.onEvent((e) => {
       if (e.event !== "settled") return;
       if (!boot.built) {
-        boot.steps.push({ h: "Built", t: performance.now() - boot.t0, far: "" });
+        boot.steps.push({ h: tr("overleaf.built"), t: performance.now() - boot.t0, far: "" });
         boot.built = true;
         bootShown();
       }
@@ -2512,7 +2526,7 @@ const MOCK_EDITOR = /^\/project\/mock(\/detache[dr])?\/?$/;
         // (kept in the errors and the trace; the start is waiting, not stopped)
         bootFailed(e);
         boot.failed = false;
-        boot.head = "Waiting for Overleaf…";
+        boot.head = tr("overleaf.waiting_for_overleaf");
         boot.stage = e.plain;
         bootShown();
         await new Promise<void>((on) => {
@@ -2528,7 +2542,7 @@ const MOCK_EDITOR = /^\/project\/mock(\/detache[dr])?\/?$/;
           host.onChanges(() => again());
           document.addEventListener("visibilitychange", vis);
           addEventListener("online", again);
-          panel.error(e.plain, { title: "Waiting for Overleaf", note: "PhiTeX will open the project when you next edit it or come back to this tab.", again });
+          panel.error(e.plain, { title: tr("overleaf.waiting_for_overleaf_2"), note: tr("overleaf.phitex_will_open_project"), again });
         });
       }
     }
@@ -2538,20 +2552,20 @@ const MOCK_EDITOR = /^\/project\/mock(\/detache[dr])?\/?$/;
     const picked = ((await chrome.storage.local.get("mains")).mains as Record<string, string> | undefined)?.[project()];
     const main = picked && picked in files ? picked : overleafRoot && overleafRoot in files ? overleafRoot : guessMain(files);
     boot.read.main = main ?? "";
-    reading(panel, { h: "Opening the main file…", detail: main ?? undefined });
+    reading(panel, { h: tr("overleaf.opening_main_file"), detail: main ?? undefined });
     // ("the first build" only where it is one: graphs kept and none kept for
     // this document (the core's open says so before its build); a graph
     // loaded, or graphs off, says nothing more)
     const firstBuild = (e: CoreEvent) => {
       const o = e as unknown as { event?: string; main?: string; graphs?: boolean; kept?: boolean };
       if (o.event !== "opening" || boot.built || !o.graphs || o.kept || o.main !== main) return;
-      if (boot.head === "Opening the main file…") reading(panel, { h: "Opening the main file for the first build…", detail: main ?? undefined });
+      if (boot.head === tr("overleaf.opening_main_file")) reading(panel, { h: tr("overleaf.opening_main_file_for"), detail: main ?? undefined });
     };
     transport.onEvent(firstBuild);
     // (no main file chosen for this project yet: the panel asks which it is, the pick above preselected)
     sink.mains?.(Object.keys(files).filter((f) => f.endsWith(".tex")), main, !(picked && picked in files));
     resyncMains = () => sink.mains?.(Object.keys(files).filter((f) => f.endsWith(".tex")), session.main);
-    if (!main) throw new Error("No main .tex file found");
+    if (!main) throw new Error(tr("overleaf.no_main_tex_file"));
     const opened = session.setMain(main);
     // (the project's texts and its main file known: Blame works them out now, its pages mapped as they come)
     readNow();
