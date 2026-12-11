@@ -15,11 +15,14 @@
 // And the editor's buffer wins: a file the language client has open (its
 // buffer the core's) edited on disk builds nothing, the buffer's text
 // stays on the page; closed, the disk's is built. Last, the preview opened
-// again on the same core (VS Code's Restart), then an image saved over.
+// again on the same core (VS Code's Restart), then an image saved over. The
+// figures are declared, not given (project.ts's Binaries): each read when
+// a build asks for it, and a PDF beside them that the document never uses
+// never read, by either core.
 //
 //   tools/build/build-vscode.sh && tools/sandbox --net node build/vscode/dist/disk.mjs
 
-import { mkdtempSync, readFileSync, renameSync, rmSync, watch, writeFileSync } from "node:fs";
+import { mkdtempSync, renameSync, rmSync, watch, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { tmpdir } from "node:os";
@@ -28,8 +31,7 @@ import { setPlatform } from "../../../common/src/platform.ts";
 import { startCore, prefetch } from "../src/core.ts";
 import { nodePlatform } from "../src/platform.ts";
 import { lspChannel } from "../../../common/src/wasm/host.ts";
-import { CoreFiles, DiskSync, walk, BINARY, type Held } from "../src/project.ts";
-import { relPath } from "../src/changes.ts";
+import { Binaries, CoreFiles, DiskSync, jobPdf, readProject, type Held } from "../src/project.ts";
 import { liveWorkers, workersGone } from "../src/thread.ts";
 
 const root = join(dirname(fileURLToPath(import.meta.url)), "..");
@@ -90,17 +92,17 @@ write(main, MAIN);
 write("part.tex", "The part as first written.\n");
 write("refs.bib", "@book{knuth, author={Donald Knuth}, title={The {\\TeX}book}, year={1984}, publisher={Addison-Wesley}}\n");
 write("fig.png", colour("red"));
+// (a PDF of the folder's the document never uses: never read)
+write("unused.pdf", "%PDF-1.4 not used\n");
 
-/** The folder as the extension reads it at an open (loadProject, no editor). */
+/** Every core's binaries as opened (Binaries: what each read). */
+const opened: Binaries[] = [];
+/** The folder as the extension reads it at an open (loadProject, no editor): its texts, its binaries named, read as a build asks. */
 async function load() {
-  const files: Record<string, string> = {};
-  const binaries: Record<string, Uint8Array> = {};
-  for (const p of await walk(folder)) {
-    const r = relPath(folder, p)!;
-    if (BINARY.test(p)) binaries[r] = new Uint8Array(readFileSync(p));
-    else files[r] = readFileSync(p, "utf8");
-  }
-  return { files, binaries };
+  const p = await readProject(folder);
+  const binaries = new Binaries(folder, p.binaries.filter((b) => b !== jobPdf(main)));
+  opened.push(binaries);
+  return { files: p.files, binaries };
 }
 
 const t0 = performance.now();
@@ -122,10 +124,10 @@ const settle = (d: Doc, n: number, limit = 60_000) =>
     d.wake = () => d.settled > n && (clearTimeout(timer), ok(true));
   });
 
-/** Opens the folder as it is on `d` (as the extension opens it: the binaries given, then the document), its first build settled. */
+/** Opens the folder as it is on `d` (as the extension opens it: the binaries declared, then the document), its first build settled. */
 async function open(d: Doc) {
   const p = await load();
-  d.given.open(Object.keys(p.files), p.binaries);
+  d.given.open(Object.keys(p.files), p.binaries.names, p.binaries.serve);
   prefetch(d.core, d.index, p.files, "pdflatex");
   const n = d.settled;
   const r = await d.session.request({ op: "open", main, files: p.files, engine: "pdflatex" } as never);
@@ -187,10 +189,12 @@ const holds: Record<string, Held> = {};
 const sync = new DiskSync({
   folder,
   main,
-  given: { ...first.files, ...first.binaries },
+  given: first.files,
+  binaries: first.binaries,
   held: (rel) => holds[rel],
   sink: {
     give: (rel, bytes) => live.given.give(rel, bytes),
+    declare: (rel) => live.given.declare(rel),
     setMain: (text) => void live.session.request({ op: "set_file", file: main, text } as never),
     changed: (files) => void live.session.request({ op: "changed", files } as never),
   },
@@ -291,10 +295,12 @@ const again = await open(live);
 const sync2 = new DiskSync({
   folder,
   main,
-  given: { ...again.files, ...again.binaries },
+  given: again.files,
+  binaries: again.binaries,
   held: () => undefined,
   sink: {
     give: (rel, bytes) => live.given.give(rel, bytes),
+    declare: (rel) => live.given.declare(rel),
     setMain: (text) => void live.session.request({ op: "set_file", file: main, text } as never),
     changed: (files) => void live.session.request({ op: "changed", files } as never),
   },
@@ -306,6 +312,11 @@ await open(live);
 await step("opened again right after an image change, then the image saved over", () => write("fig.png", colour("red")));
 watcher2.close();
 sync2.dispose();
+{
+  // (the figure read at each open of a core that built it; the unused PDF by none)
+  const reads = (n: string) => opened.reduce((k, b) => k + (b.reads.get(n) ?? 0), 0);
+  say(reads("unused.pdf") === 0 && reads("fig.png") > 0, "a PDF the document never uses", `read ${reads("unused.pdf")} times (the figure ${reads("fig.png")}, over ${opened.length} opens)`);
+}
 
 // (both cores ended, their workers gone: the process exits by itself, PhiTeX's #46)
 await Promise.all([live.core.end(), ref.core.end()]);

@@ -123,6 +123,8 @@ interface Exports {
   ph_lsp(p: number, n: number): number;
   ph_provide(name: number, nameLen: number, path: number, pathLen: number, data: number, dataLen: number, found: number): void;
   ph_withdraw(name: number, nameLen: number): void;
+  /** A project file named, its bytes asked (`want`) when a build first needs them (PhiTeX's ph_declare). */
+  ph_declare(name: number, nameLen: number): void;
   ph_pack(id: number, idLen: number, data: number, dataLen: number, ok: number): void;
   ph_stored(key: number, keyLen: number, data: number, dataLen: number, found: number): void;
   ph_shell_done(id: number, p: number, n: number): void;
@@ -566,11 +568,17 @@ export class Core {
 
   private async want(name: string): Promise<void> {
     let f: Awaited<ReturnType<Resolve>> = null;
+    const read = this.declared.get(name);
     try {
-      f = await this.o.resolve(name);
+      // (a project file declared: its bytes read now, at the build's ask)
+      if (read) {
+        const bytes = await read(name);
+        f = bytes && { path: "./" + name, bytes };
+      } else f = await this.o.resolve(name);
     } catch (e) {
       this.o.log?.(`resolve ${name}: ${e}\n`);
     }
+    // (answered always: a thread of the core waits for it, a withdrawn name's too)
     this.provide(name, f);
   }
 
@@ -732,8 +740,29 @@ export class Core {
    */
   withdraw(name: string): void {
     this.givings.delete(name);
+    this.declared.delete(name);
     if (this.suspended) return void this.afterStep.push(() => this.take(name));
     this.take(name);
+  }
+
+  /** The project files declared (`declare`), each with what reads its bytes when the core asks. */
+  private declared = new Map<string, (name: string) => Promise<Uint8Array | null>>();
+
+  /**
+   * Names a project file without its bytes (PhiTeX's `ph_declare`): the
+   * project's from now on, as a given one, its bytes read by `read` only
+   * when a build first needs them (the core's `want`, answered here). A
+   * folder of large PDFs the document never reads costs nothing. Declared
+   * again (changed on disk), the core drops what it read of it and asks
+   * again. A threaded core's alone: its asks are answered later, here.
+   */
+  declare(name: string, read: (name: string) => Promise<Uint8Array | null>): void {
+    if (this.single) throw new Error("declare: a single-threaded core asks for its files inside its calls");
+    this.declared.set(name, read);
+    const n = new TextEncoder().encode(name);
+    const pn = this.put(n);
+    this.x.ph_declare(pn, n.length);
+    this.x.ph_free(pn, n.length);
   }
 
   private take(name: string): void {

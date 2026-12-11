@@ -33,7 +33,7 @@ import { deflateSync } from "node:zlib";
 import { setPlatform } from "../../../common/src/platform.ts";
 import { startCore, prefetch } from "../src/core.ts";
 import { nodePlatform } from "../src/platform.ts";
-import { CoreFiles, readProject } from "../src/project.ts";
+import { Binaries, CoreFiles, jobPdf, readProject } from "../src/project.ts";
 import { findMain } from "../src/changes.ts";
 import { skippedLine } from "../../../common/src/entries.ts";
 import { workersGone, liveWorkers } from "../src/thread.ts";
@@ -117,7 +117,8 @@ async function open(d: Doc, folder: string, active: string, o: { rootOutDir?: bo
   const p = await readProject(folder);
   const main = findMain(p.files, active);
   if (!main) throw new Error(`no main file for ${active}`);
-  d.given.open(Object.keys(p.files), p.binaries);
+  const b = new Binaries(folder, p.binaries.filter((n) => n !== jobPdf(main)));
+  d.given.open(Object.keys(p.files), b.names, b.serve);
   prefetch(d.core, d.index, p.files, "pdflatex");
   const n = d.settled;
   const r = await d.session.request({ op: "open", main, files: p.files, engine: "pdflatex", rootOutDir: o.rootOutDir } as never);

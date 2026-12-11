@@ -1,13 +1,16 @@
 // The builtin engine's project on disk: which of a folder's files the core
 // is given (walk, projectFile), and DiskSync, which keeps them given as the
 // disk changes after the preview opened: an image saved over, a .bib or an
-// \input file edited outside VS Code, a file added or removed. The core
-// holds the files it was given (Core.provide) until they are withdrawn
-// (Core.withdraw: the name looked up as never given, Shelf's copy found
-// again), and the viewer's `changed` names those to read again (PhiTeX's
-// spec-editor-protocol §3.1, §4), as `phitex watch` reads what changed on
-// disk. No vscode import: the extension feeds it its FileSystemWatcher's
-// events, a test node's.
+// \input file edited outside VS Code, a file added or removed. The text
+// files are given before the build (Core.provide); the binary ones (figures,
+// PDFs, fonts) are only named (Core.declare, PhiTeX's ph_declare) and read
+// when the build first asks for one (Binaries): a folder of large PDFs the
+// document never reads costs the core's memory nothing. The core holds the
+// files it was given until they are withdrawn (Core.withdraw: the name
+// looked up as never given, Shelf's copy found again), and the viewer's
+// `changed` names those to read again (PhiTeX's spec-editor-protocol §3.1,
+// §4), as `phitex watch` reads what changed on disk. No vscode import: the
+// extension feeds it its FileSystemWatcher's events, a test node's.
 
 import { readdir, readFile, readlink, realpath, stat } from "node:fs/promises";
 import { statSync } from "node:fs";
@@ -105,32 +108,102 @@ async function walkInto(dir: string, root: string, out: Walked, above: Set<strin
   }
 }
 
+/** A project as read at an open: its text files' texts, its binary files' names (not read: Binaries reads one when the build asks). */
+export interface Project {
+  files: Record<string, string>;
+  binaries: string[];
+  skipped: Skipped[];
+  links: Map<string, string>;
+}
+
 /**
- * The project's files under `folder` read (those `only` matches, all by
- * default), by path from it: the text files as text, the rest as bytes;
- * what the walk and the reads could not read in `skipped` (a file gone
- * between the two, its permission denied), the rest read all the same.
+ * The project's files under `folder` (those `only` matches, all by
+ * default), by path from it: the text files read as text, the binary ones
+ * named; what the walk and the reads could not read in `skipped` (a file
+ * gone between the two, its permission denied), the rest read all the same.
  */
-export async function readProject(folder: string, only?: RegExp): Promise<{ files: Record<string, string>; binaries: Record<string, Uint8Array>; skipped: Skipped[]; links: Map<string, string> }> {
+export async function readProject(folder: string, only?: RegExp): Promise<Project> {
   return readWalked(folder, await walkProject(folder), only);
 }
 
 /** The files walk `w` of `folder` found, read as readProject reads them (one gone since the walk: skipped). */
-export async function readWalked(folder: string, w: Walked, only?: RegExp): Promise<{ files: Record<string, string>; binaries: Record<string, Uint8Array>; skipped: Skipped[]; links: Map<string, string> }> {
+export async function readWalked(folder: string, w: Walked, only?: RegExp): Promise<Project> {
   const files: Record<string, string> = {};
-  const binaries: Record<string, Uint8Array> = {};
+  const binaries: string[] = [];
   const skipped = [...w.skipped];
   for (const p of w.paths) {
     const r = relPath(folder, p);
     if (!r || (only && !only.test(r))) continue;
+    if (BINARY.test(p)) {
+      binaries.push(r);
+      continue;
+    }
     try {
-      if (BINARY.test(p)) binaries[r] = new Uint8Array(await readFile(p));
-      else files[r] = await readFile(p, "utf8");
+      files[r] = await readFile(p, "utf8");
     } catch (e) {
       skipped.push(skippedFor(r, e));
     }
   }
   return { files, binaries, skipped, links: w.links };
+}
+
+/** A binary file's bytes as a core asks for them (null: there is none). */
+export type ReadBinary = (rel: string) => Promise<Uint8Array | null>;
+
+/**
+ * The project's binary files (BINARY: figures, PDFs, fonts) as the core
+ * reads them: named to it (Core.declare), each read from disk only when a
+ * build asks for it, at its ask. `names`: the folder's now (DiskSync adds
+ * and removes them; Compare's core is declared the same). `serve` is the
+ * editor's core's read, its digest kept (`served`): DiskSync gives a later
+ * change of a file the build read, and only of those. A change heard while
+ * a read is under way reads the file again (`touched`), so a core is never
+ * answered with bytes older than a change the disk told.
+ */
+export class Binaries {
+  readonly folder: string;
+  readonly names: Set<string>;
+  /** The digest of what the editor's core was last answered, by name. */
+  readonly served = new Map<string, string>();
+  /** Each name's changes heard (DiskSync.touched): a read under way when one comes reads again. */
+  private changes = new Map<string, number>();
+  /** The reads answered, by name (the tests count them). */
+  readonly reads = new Map<string, number>();
+
+  constructor(folder: string, names: Iterable<string>) {
+    this.folder = folder;
+    this.names = new Set(names);
+  }
+
+  /** A change heard at `rel` (or under it): a read of it under way reads again. */
+  touched(rel: string): void {
+    this.changes.set(rel, (this.changes.get(rel) ?? 0) + 1);
+  }
+
+  /** File `rel`'s bytes now (null: not one of the project's, gone, not a file, can't be read). */
+  read = async (rel: string): Promise<Uint8Array | null> => {
+    if (!this.names.has(rel)) return null;
+    for (;;) {
+      const heard = this.changes.get(rel);
+      const at = join(this.folder, rel);
+      // (a file only: a FIFO made since the walk would never answer)
+      const b = await stat(at).then(
+        (s) => (s.isFile() ? readFile(at).then((b) => new Uint8Array(b)) : null),
+        () => null,
+      ).catch(() => null);
+      if (this.changes.get(rel) !== heard) continue;
+      this.reads.set(rel, (this.reads.get(rel) ?? 0) + 1);
+      return b;
+    }
+  };
+
+  /** File `rel`'s bytes now, for the editor's core: their digest kept for DiskSync. */
+  serve = async (rel: string): Promise<Uint8Array | null> => {
+    const b = await this.read(rel);
+    if (b) this.served.set(rel, digest(b));
+    else this.served.delete(rel);
+    return b;
+  };
 }
 
 /**
@@ -178,30 +251,45 @@ export type Held = "synced" | "unsaved" | undefined;
 /** What CoreFiles tells a core (common/src/wasm/core.ts's Core). */
 export interface FileCore {
   provide(name: string, f: { path: string; bytes: Uint8Array }): unknown;
+  declare(name: string, read: ReadBinary): void;
   withdraw(name: string): void;
 }
 
 /**
- * The files a core was given (Core.provide), by name: it keeps them across
- * its documents, so a preview opened again (Restart, another folder)
- * withdraws those no longer in its project, else a file removed, or another
- * folder's, was still found. A file removed is withdrawn, never given as
- * absent: absent is "nowhere", and a project's copy of a distribution's
- * file (a local llncs.cls) deleted must find the distribution's again.
+ * The files a core was given (Core.provide) or declared (Core.declare), by
+ * name: it keeps them across its documents, so a preview opened again
+ * (Restart, another folder) withdraws those no longer in its project, else
+ * a file removed, or another folder's, was still found. A file removed is
+ * withdrawn, never given as absent: absent is "nowhere", and a project's
+ * copy of a distribution's file (a local llncs.cls) deleted must find the
+ * distribution's again.
  */
 export class CoreFiles {
   private names = new Set<string>();
   private core: FileCore;
+  private read: ReadBinary = async () => null;
   constructor(core: FileCore) {
     this.core = core;
   }
 
-  /** A document opened with these files (the open gives its texts itself, the binaries are given here): the rest the core has, withdrawn. */
-  open(texts: string[], binaries: Record<string, Uint8Array>): void {
-    const now = new Set([...texts, ...Object.keys(binaries)]);
+  /**
+   * A document opened with these files (the open gives its texts itself),
+   * the binary ones declared here, read by `read` when the build asks
+   * (declared again: what the core read of one before, dropped): the rest
+   * the core has, withdrawn.
+   */
+  open(texts: string[], binaries: Iterable<string>, read: ReadBinary): void {
+    const now = new Set([...texts, ...binaries]);
     for (const n of this.names) if (!now.has(n)) this.core.withdraw(n);
-    for (const [n, bytes] of Object.entries(binaries)) this.core.provide(n, { path: "./" + n, bytes });
+    this.read = read;
+    for (const n of binaries) this.core.declare(n, read);
     this.names = now;
+  }
+
+  /** Binary file `rel` made, or changed unread: declared (its bytes read when the build asks). */
+  declare(rel: string): void {
+    this.core.declare(rel, this.read);
+    this.names.add(rel);
   }
 
   /** File `rel`'s bytes now (null: gone, withdrawn). */
@@ -220,6 +308,8 @@ export class CoreFiles {
 export interface DiskSink {
   /** File `rel` (not the main) has these bytes now; null: it is gone. */
   give(rel: string, bytes: Uint8Array | null): void;
+  /** Binary file `rel` is new: declared, read when the build asks (CoreFiles.declare). */
+  declare(rel: string): void;
   /** The main file's text on disk now (the session's text, not a file it is given). */
   setMain(text: string): void;
   /** A build of what was given: these files read again, nothing else checked (the viewer's `{op: "changed", files}`). */
@@ -229,8 +319,10 @@ export interface DiskSink {
 export interface DiskSyncOptions {
   folder: string;
   main: string;
-  /** The files the core was given at the open, by path from the folder (their bytes, the main's text among them). */
+  /** The text files the core was given at the open, by path from the folder (their bytes, the main's text among them). */
   given: Record<string, Uint8Array | string>;
+  /** The binary files the core was declared at the open, read as it asks (the editor's core's `serve`). */
+  binaries: Binaries;
   held(rel: string): Held;
   sink: DiskSink;
   /** The folder's links (walkProject's): a change where one leads is the link's file's. */
@@ -251,7 +343,11 @@ const digest = (b: Uint8Array | string) => createHash("sha1").update(b).digest("
  * whose bytes are the ones last given is not given again (a save of the
  * same bytes, a touch); the job's own PDF never; an unsaved buffer's file
  * not at all. A synced buffer's file is given, but asks no build: the
- * buffer is what the core builds, the language client's.
+ * buffer is what the core builds, the language client's. A binary file
+ * (Binaries) is read only where the core read it (its new bytes given as
+ * a text file's are); one it never read is not read: a new one declared,
+ * one gone withdrawn, one changed nothing (the build reads it as it is
+ * when it asks).
  */
 export class DiskSync {
   private o: DiskSyncOptions;
@@ -291,6 +387,10 @@ export class DiskSync {
 
   private touch(rel: string): void {
     if (!readFolder(rel) || SKIP.has(rel.split("/").pop() ?? "")) return;
+    // (a read of the file under way reads again: a folder's event, each binary under it)
+    const b = this.o.binaries;
+    b.touched(rel);
+    for (const n of b.names) if (n.startsWith(rel + "/")) b.touched(n);
     this.pending.add(rel);
     clearTimeout(this.timer);
     this.timer = setTimeout(() => void this.flush(), this.o.quiet ?? 150);
@@ -317,7 +417,7 @@ export class DiskSync {
     for (const [k, v] of w.links) this.links.set(k, v);
     for (const p of w.paths) this.touched(p);
     for (const s of w.skipped) this.touched(join(this.o.folder, s.path));
-    for (const rel of this.known.keys()) this.touched(join(this.o.folder, rel));
+    for (const rel of [...this.known.keys(), ...this.o.binaries.names]) this.touched(join(this.o.folder, rel));
     return this.flush();
   }
 
@@ -352,13 +452,13 @@ export class DiskSync {
           for (const k of w.skipped) {
             why.set(k.path, k.why);
             now.add(k.path);
-            for (const g of this.known.keys()) if (g.startsWith(k.path + "/")) (why.set(g, k.why), now.add(g));
+            for (const g of this.had()) if (g.startsWith(k.path + "/")) (why.set(g, k.why), now.add(g));
           }
         }
       } else if (s?.isFile()) now.add(rel);
       else if (s) (why.set(rel, "not a file (a FIFO, a socket or a device)"), now.add(rel));
       // (gone, a link now leading nowhere among them: what was under it too)
-      else for (const k of this.known.keys()) if (k === rel || k.startsWith(rel + "/")) now.add(k);
+      else for (const k of this.had()) if (k === rel || k.startsWith(rel + "/")) now.add(k);
     }
     const build: string[] = [];
     const said: string[] = [];
@@ -367,6 +467,15 @@ export class DiskSync {
       if (!rel || !projectFile(rel) || rel === jobPdf(main)) continue;
       const h = held(rel);
       if (h === "unsaved") continue;
+      if (BINARY.test(rel)) {
+        const b = this.binary(rel, why);
+        const told = await b;
+        if (this.disposed) return;
+        if (!told) continue;
+        said.push(told);
+        if (!h) build.push(rel);
+        continue;
+      }
       const bytes = why.has(rel)
         ? null
         : await readFile(join(folder, rel)).then(
@@ -396,5 +505,47 @@ export class DiskSync {
     }
     if (said.length) this.o.log?.(`disk: ${said.join(", ")}`);
     if (build.length && !this.disposed) sink.changed(build);
+  }
+
+  /** The files the core has of the folder's: the texts given, the binaries declared. */
+  private *had(): Iterable<string> {
+    yield* this.known.keys();
+    yield* this.o.binaries.names;
+  }
+
+  /**
+   * Binary file `rel` as it is now told to the core (Binaries): gone or
+   * unreadable, withdrawn; new, declared; one the core read, its new bytes
+   * given where they differ; one it never read, nothing. What is said of
+   * it (none: nothing told).
+   */
+  private async binary(rel: string, why: Map<string, string>): Promise<string | undefined> {
+    const { folder, sink, binaries: b } = this.o;
+    const s = why.has(rel) ? null : await stat(join(folder, rel)).catch(() => null);
+    if (!s?.isFile()) {
+      if (!why.has(rel) && s) why.set(rel, "not a file (a FIFO, a socket or a device)");
+      if (!b.names.delete(rel)) {
+        // (one that can't be read and was never declared: said once, nothing told)
+        if (why.has(rel) && !this.named.has(rel)) return (this.named.add(rel), `${rel} (skipped, can't be read: ${why.get(rel)})`);
+        return undefined;
+      }
+      b.served.delete(rel);
+      sink.give(rel, null);
+      return `${rel}${why.has(rel) ? ` (skipped, can't be read: ${why.get(rel)})` : " (removed)"}`;
+    }
+    this.named.delete(rel);
+    if (!b.names.has(rel)) {
+      b.names.add(rel);
+      sink.declare(rel);
+      return rel;
+    }
+    const was = b.served.get(rel);
+    if (was === undefined) return undefined;
+    const bytes = await b.read(rel);
+    if (!bytes) return undefined;
+    if (digest(bytes) === was) return undefined;
+    b.served.set(rel, digest(bytes));
+    sink.give(rel, bytes);
+    return rel;
   }
 }

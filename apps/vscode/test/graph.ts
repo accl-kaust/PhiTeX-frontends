@@ -34,8 +34,7 @@ import { setPlatform } from "../../../common/src/platform.ts";
 import { startCore, prefetch } from "../src/core.ts";
 import { fsKeyValue, nodePlatform } from "../src/platform.ts";
 import { kvGraphs, type GraphStore } from "../../../common/src/wasm/graphs.ts";
-import { CoreFiles, walk, BINARY } from "../src/project.ts";
-import { relPath } from "../src/changes.ts";
+import { Binaries, CoreFiles, jobPdf, readProject } from "../src/project.ts";
 import { liveWorkers, workersGone } from "../src/thread.ts";
 
 const root = join(dirname(fileURLToPath(import.meta.url)), "..");
@@ -73,20 +72,8 @@ function png(w: number, h: number, [r, g, b]: number[]): Uint8Array {
   return Buffer.concat([Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]), chunk("IHDR", ihdr), chunk("IDAT", deflateSync(rows)), chunk("IEND", new Uint8Array())]);
 }
 
-/** The folder as the extension reads it at an open (loadProject, no editor). */
-function load(folder: string) {
-  return walk(folder).then((all) => {
-    const files: Record<string, string> = {};
-    const binaries: Record<string, Uint8Array> = {};
-    for (const p of all) {
-      const r = relPath(folder, p)!;
-      if (BINARY.test(p)) binaries[r] = new Uint8Array(readFileSync(p));
-      else files[r] = readFileSync(p, "utf8");
-    }
-    // (the job's own PDF is its output, not one of its files: the extension's jobPdf)
-    return { files, binaries };
-  });
-}
+/** The folder as the extension reads it at an open (loadProject, no editor): its texts, its binaries named. */
+const load = (folder: string) => readProject(folder);
 
 /** What an open did: its first build's event, the graph's events, its PDF, its times. */
 interface Opened {
@@ -138,8 +125,9 @@ async function openOnce(folder: string, main: string, engine: string, graphs?: R
   const start = performance.now() - ts;
   const given = new CoreFiles(c.core);
   const p = await load(folder);
-  delete p.binaries[main.replace(/\.tex$/, ".pdf")];
-  given.open(Object.keys(p.files), p.binaries);
+  // (the job's own PDF is its output, not one of its files; the binaries declared, read as the build asks)
+  const b = new Binaries(folder, p.binaries.filter((n) => n !== jobPdf(main)));
+  given.open(Object.keys(p.files), b.names, b.serve);
   prefetch(c.core, c.index, p.files, engine);
   const graph: any[] = [];
   let build: any;

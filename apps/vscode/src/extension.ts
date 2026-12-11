@@ -32,19 +32,20 @@ import { StatusItem, type EngineStatus } from "./status.ts";
 import { texEngineOf } from "./texengine.ts";
 import { INSTALL_URL, nativeProblem, probeNative, type Native } from "./native.ts";
 import { latexmkFiles } from "../../../common/src/viewer/latexmkrc.ts";
-import { BINARY, caseInsensitive, CoreFiles, DiskSync, jobPdf, readProject, TEXT, type Held } from "./project.ts";
+import { Binaries, caseInsensitive, CoreFiles, DiskSync, jobPdf, readProject, TEXT, type Held, type Project } from "./project.ts";
 import { skippedLine, type Skipped } from "../../../common/src/entries.ts";
 import { tr } from "../../../common/src/viewer/i18n/index.ts";
 /**
  * The project in `folder`: its text files (the open documents' text over
- * what is on disk) and its binary ones, read as project.ts's readProject
- * reads them. What can't be read is skipped and named once in the log
+ * what is on disk) and its binary ones' names, as project.ts's readProject
+ * reads them (a binary file is read when the build asks for it:
+ * Binaries). What can't be read is skipped and named once in the log
  * (common/src/entries.ts's rule), the rest read: a link that leads
  * nowhere, a file gone mid-read, a folder not readable never stop a
  * preview. An error that is the machine's (EIO, too many files open) is
  * said as a warning too.
  */
-async function loadProject(folder: string, log?: vscode.OutputChannel, only?: RegExp): Promise<{ files: Record<string, string>; binaries: Record<string, Uint8Array>; skipped: Skipped[]; links: Map<string, string> }> {
+async function loadProject(folder: string, log?: vscode.OutputChannel, only?: RegExp): Promise<Project> {
   const p = await readProject(folder, only);
   for (const d of vscode.workspace.textDocuments) {
     const r = d.uri.scheme === "file" ? relPath(folder, d.uri.fsPath) : null;
@@ -370,8 +371,9 @@ async function preview(ctx: vscode.ExtensionContext, root: string, log: vscode.O
   // (the main file itself can't be read: an error, not a skip)
   const unread = mainUnreadable(main, project);
   if (!main || unread) return void (disk.dispose(), vscode.window.showErrorMessage(unread ?? tr("vscode.phitex_no_tex_file")));
-  // (the job's own PDF is its output, not one of its files)
-  delete project.binaries[jobPdf(main)];
+  // (the job's own PDF is its output, not one of its files; the figures, PDFs and fonts
+  // named to the core, each read when the build asks for it)
+  const binaries = new Binaries(folder, project.binaries.filter((b) => b !== jobPdf(main)));
   builtinFolder = folder;
   // (the engine's threads: this machine's cores, as in the browser: overleaf/src/worker.ts)
   if (!builtin) {
@@ -424,7 +426,7 @@ async function preview(ctx: vscode.ExtensionContext, root: string, log: vscode.O
   };
   // (Compare, View log, Clear cache: what the webview asks of this host, the preview's and each tab its links open)
   // (its core started from the editor's persisted graph, the editor's own job: the diff's first build an edit of the editor's)
-  const asks = (v: vscode.WebviewPanel) => compareHost(v, { root, folder, main, files: Object.keys(project.files), binaries: project.binaries, graphs: graphKv && kvGraphs(graphKv, () => folder, GRAPH_CAP, graphOn), log: (s) => log.append(s.endsWith("\n") ? s : s + "\n") });
+  const asks = (v: vscode.WebviewPanel) => compareHost(v, { root, folder, main, files: Object.keys(project.files), binaries, graphs: graphKv && kvGraphs(graphKv, () => folder, GRAPH_CAP, graphOn), log: (s) => log.append(s.endsWith("\n") ? s : s + "\n") });
   const subs: vscode.Disposable[] = [
     disk,
     relay(view, fresh, folder, () => void savePdf(session, folder, main), (s) => log.appendLine(s), tabsAt(ctx.extensionUri, view, "builtin", fresh, folder, () => void savePdf(session, folder, main), log, main, asks), main, { ...mains!, pick: (m) => void mainPicked(folder, m, main) }),
@@ -448,11 +450,11 @@ async function preview(ctx: vscode.ExtensionContext, root: string, log: vscode.O
     if (status.state !== "crashed" && status.state !== "stopped") status.set({ state: "off" });
   });
 
-  // (the project's binary files first, then its text and the open)
+  // (the project's binary files declared first, then its text and the open)
   await Promise.all(stopping);
   if (!coreFiles.has(core)) coreFiles.set(core, new CoreFiles(core));
   const given = coreFiles.get(core)!;
-  given.open(Object.keys(project.files), project.binaries);
+  given.open(Object.keys(project.files), binaries.names, binaries.serve);
   const engine = texEngine(project.files[main]);
   if (engine !== "pdflatex") log.appendLine(`engine: ${engine}`);
   prefetch(core, index, project.files, engine);
@@ -465,7 +467,7 @@ async function preview(ctx: vscode.ExtensionContext, root: string, log: vscode.O
     }
   });
   // (a folder on a case-insensitive file system: a name in another case is its file, as pdflatex there finds it)
-  const r = await session.request({ op: "open", main, files: project.files, engine, latexmk: rc && { files: rc, exact: false }, projectFiles: rc && [...Object.keys(project.files), ...Object.keys(project.binaries)], caseInsensitive: caseInsensitive(folder, main) } as never);
+  const r = await session.request({ op: "open", main, files: project.files, engine, latexmk: rc && { files: rc, exact: false }, projectFiles: rc && [...Object.keys(project.files), ...binaries.names], caseInsensitive: caseInsensitive(folder, main) } as never);
   if (!r.ok) {
     log.appendLine(`open: ${r.error}`);
     void vscode.window.showErrorMessage(tr("vscode.phitex_3", { error: r.error ?? "" }));
@@ -476,15 +478,14 @@ async function preview(ctx: vscode.ExtensionContext, root: string, log: vscode.O
   disk.start((sync = new DiskSync({
     folder,
     main,
-    given: { ...project.files, ...project.binaries },
+    given: project.files,
+    binaries,
     links: project.links,
     held: (rel) => held(folder, rel),
     sink: {
-      give(rel, bytes) {
-        given.give(rel, bytes);
-        // (Compare's figures too: the version of now is the disk's)
-        if (BINARY.test(rel)) bytes ? (project.binaries[rel] = bytes) : delete project.binaries[rel];
-      },
+      // (Compare's figures too: `binaries`' names, read from disk as it asks)
+      give: (rel, bytes) => given.give(rel, bytes),
+      declare: (rel) => given.declare(rel),
       setMain: (text) => void session.request({ op: "set_file", file: main, text } as never),
       changed: (files) => void session.request({ op: "changed", files } as never),
     },
@@ -890,12 +891,13 @@ async function startWatch(ext: vscode.Uri, folder: string, ed: vscode.TextEditor
   link.onEvent((e) => status.event(e as never));
   if (status.state === "starting") status.set({ state: "ready" });
   view.webview.html = viewHtml(view.webview, ext, "watch");
-  // (the project's texts and figures, for Compare's own core: the Wasm engine's preview reads them as it opens)
+  // (the project's texts and figures' names, for Compare's own core: the Wasm engine's preview reads them as it opens)
   const project = await loadProject(folder);
+  const binaries = new Binaries(folder, project.binaries.filter((b) => b !== jobPdf(main)));
   const names = watchRoot(folder, main, existsSync(join(folder, "phitex.toml")));
   const named = relPath(names, join(folder, main)) ?? main;
   // (Compare, as in the Wasm engine's preview: the version from git, typeset by a core of this host's own; the preview's and each tab its links open)
-  const asks = (v: vscode.WebviewPanel) => compareHost(v, { root: ext.fsPath, folder, main, files: Object.keys(project.files), binaries: project.binaries, log: (s) => log.append(s.endsWith("\n") ? s : s + "\n") });
+  const asks = (v: vscode.WebviewPanel) => compareHost(v, { root: ext.fsPath, folder, main, files: Object.keys(project.files), binaries, log: (s) => log.append(s.endsWith("\n") ? s : s + "\n") });
   subs.push(
     // (the watch's names are from where it runs: the main file's folder, as latexmk -cd; changes.ts's watchRoot;
     // the main file named from there too, for Blame's sources)

@@ -15,6 +15,7 @@ import * as vscode from "vscode";
 import { readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { startCore } from "./core.ts";
+import { CoreFiles, type Binaries } from "./project.ts";
 import { loadDiff, type DiffReq, type DiffReply } from "../../../common/src/viewer/diff.ts";
 import type { GraphStore } from "../../../common/src/wasm/graphs.ts";
 import type { CoreRes } from "../../../common/src/viewer/session.ts";
@@ -42,8 +43,8 @@ export interface CompareProject {
   main: string;
   /** The project's text files, by path from the folder. */
   files: string[];
-  /** Its binary files (figures), given to the second core as to the first. */
-  binaries: Record<string, Uint8Array>;
+  /** Its binary files (figures), declared to the second core as to the first, each read from disk when its build asks. */
+  binaries: Binaries;
   /** Where the editor's core keeps the document's persisted graph (the builtin engine's), read by the second core, never written. */
   graphs?: GraphStore;
   log: (s: string) => void;
@@ -53,7 +54,7 @@ export interface CompareProject {
 export function compareHost(view: vscode.WebviewPanel, p: CompareProject): vscode.Disposable {
   root = p.root;
   const post = (d: Down) => void view.webview.postMessage(d);
-  let second: Awaited<ReturnType<typeof startCore>> | undefined;
+  let second: (Awaited<ReturnType<typeof startCore>> & { files: CoreFiles }) | undefined;
   let stopEvents: (() => void) | undefined;
   let comparing = false;
 
@@ -79,8 +80,12 @@ export function compareHost(view: vscode.WebviewPanel, p: CompareProject): vscod
       // (its records under a key of their own (the marked-up document is the editor's job, its main
       // file's name); the editor's graph read, none saved: the diff's is not the document's)
       const graphs: GraphStore | undefined = p.graphs && { on: () => p.graphs!.on(), get: (d) => p.graphs!.get(d), put: async () => {}, drop: async () => {} };
-      second ??= await startCore(p.root, () => `${p.folder}~diff`, p.log, undefined, undefined, undefined, graphs);
-      for (const [file, bytes] of Object.entries(p.binaries)) second.core.provide(file, { path: "./" + file, bytes });
+      if (!second) {
+        const c = await startCore(p.root, () => `${p.folder}~diff`, p.log, undefined, undefined, undefined, graphs);
+        second = { ...c, files: new CoreFiles(c.core) };
+      }
+      // (the folder's binaries now, read as they are when its build asks: not the editor's core's `serve`, whose reads DiskSync follows)
+      second.files.open([], p.binaries.names, p.binaries.read);
       const s = second.session;
       stopEvents?.();
       stopEvents = s.onEvent((e) => post({ t: "event", e, ch: 2 }));
