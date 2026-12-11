@@ -13,7 +13,7 @@ import { execFileSync } from "node:child_process";
 import { createServer } from "node:net";
 import { join } from "node:path";
 import { tmpdir } from "node:os";
-import { caseInsensitive, DiskSync, readProject, readWalked, walkProject } from "../../apps/vscode/src/project.ts";
+import { Binaries, caseInsensitive, DiskSync, readProject, readWalked, walkProject } from "../../apps/vscode/src/project.ts";
 import { findMain, mainChoice, relPath, texRoot, watchRoot } from "../../apps/vscode/src/changes.ts";
 import { skippedFor, skippedLine } from "../../common/src/entries.ts";
 import { readZip } from "../../common/src/zip.ts";
@@ -64,7 +64,7 @@ test("the walk skips what can't be read and names it, and reads the rest: links 
     const p = await readProject(f);
     // (the rest read: the walk never stopped, nor hung on the FIFO)
     assert.deepEqual(Object.keys(p.files).sort(), ["chap/one.tex", "main.tex", "part.tex"]);
-    assert.deepEqual(Object.keys(p.binaries), ["fig.png"]);
+    assert.deepEqual(p.binaries, ["fig.png"]);
     const why = Object.fromEntries(p.skipped.map((s) => [s.path, s.why]));
     assert.match(why["archive/stale.tex"], /^ENOENT/);
     assert.match(why["gone"], /^ENOENT/);
@@ -161,17 +161,19 @@ test("the rule: the entry's errors are named, the machine's are failures", () =>
   assert.match(skippedLine(many)!, / and 2 more$/);
 });
 
-function syncOn(f: string, given: Record<string, string>, links: Map<string, string>) {
+function syncOn(f: string, given: Record<string, string>, links: Map<string, string>, binaries: string[] = []) {
   const log: string[] = [];
   const sync = new DiskSync({
     folder: f,
     main: "main.tex",
     given,
+    binaries: new Binaries(f, binaries),
     links,
     held: () => undefined,
     quiet: 10,
     sink: {
       give: (rel, b) => log.push(`give ${rel} ${b ? new TextDecoder().decode(b) : "null"}`),
+      declare: (rel) => log.push(`declare ${rel}`),
       setMain: (t) => log.push(`main ${t}`),
       changed: (files) => log.push(`changed ${files.slice().sort().join(" ")}`),
     },
@@ -210,7 +212,7 @@ test("DiskSync: a file that becomes unreadable is given as gone and said why; a 
   const f = project();
   try {
     const p = await readProject(f);
-    const { log, sync } = syncOn(f, { ...p.files, "fig.png": "png" }, new Map());
+    const { log, sync } = syncOn(f, p.files, new Map(), p.binaries);
     execFileSync("mkfifo", [join(f, "new.tex")]);
     sync.touched(join(f, "new.tex"));
     await sync.flush();
